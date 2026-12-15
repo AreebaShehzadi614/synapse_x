@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'notifications.dart';
 
 enum Risk { low, medium, high }
 
@@ -135,6 +138,15 @@ Future<LatLng> currentLocation() async {
   }
 }
 
+double haversineM(double la1, double ln1, double la2, double ln2) {
+  const r = 6371000.0;
+  double rad(double d) => d * pi / 180;
+  final dLat = rad(la2 - la1), dLng = rad(ln2 - ln1);
+  final a = pow(sin(dLat / 2), 2) +
+      cos(rad(la1)) * cos(rad(la2)) * pow(sin(dLng / 2), 2);
+  return 2 * r * asin(sqrt(a));
+}
+
 class AppState extends ChangeNotifier {
   bool loaded = false, loggedIn = false, offlineMode = false;
   bool alerts = true, syncing = false;
@@ -143,6 +155,9 @@ class AppState extends ChangeNotifier {
   String name = 'Guest', email = '', uid = '';
   List<Hazard> hazards = [];
   late SharedPreferences _p;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _watch;
+  bool _firstSnap = true;
+  bool _gsiReady = false;
 
   int get pending => hazards.where((h) => !h.synced).length;
   int get highCount => hazards.where((h) => h.risk == Risk.high).length;
@@ -173,7 +188,10 @@ class AppState extends ChangeNotifier {
     }
     loaded = true;
     notifyListeners();
-    if (loggedIn && cloudUser) syncNow();
+    if (loggedIn && cloudUser) {
+      syncNow();
+      startWatch();
+    }
   }
 
   List<Hazard> _seed() {
@@ -233,6 +251,8 @@ class AppState extends ChangeNotifier {
           return 'Invalid email address';
         case 'network-request-failed':
           return 'No internet. You can use Offline Mode.';
+        case 'account-exists-with-different-credential':
+          return 'This email is registered with a password. Login with email.';
         case 'too-many-requests':
           return 'Too many attempts. Try again later.';
       }
@@ -252,6 +272,7 @@ class AppState extends ChangeNotifier {
     await _save();
     notifyListeners();
     syncNow();
+    startWatch();
   }
 
   /// Returns an error message, or null on success.
@@ -280,6 +301,114 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Google login: phone's account picker -> Google ID token -> Firebase.
+  Future<String?> signInWithGoogle() async {
+    if (!cloudReady) return 'Cloud is not available. Use Offline Mode.';
+    try {
+      if (!_gsiReady) {
+        await GoogleSignIn.instance.initialize();
+        _gsiReady = true;
+      }
+      final account = await GoogleSignIn.instance.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null) {
+        return 'Google gave no token. Re-download google-services.json.';
+      }
+      final cred = GoogleAuthProvider.credential(idToken: idToken);
+      final c = await FirebaseAuth.instance.signInWithCredential(cred);
+      await _afterAuth(c.user!, null);
+      return null;
+    } catch (e) {
+      if (e is FirebaseAuthException) return _authMsg(e);
+      final t = e.toString().toLowerCase();
+      if (t.contains('cancel')) return 'Google sign-in was cancelled';
+      if (t.contains('serverclientid') || t.contains('clientconfiguration')) {
+        return 'Google setup incomplete. Re-download google-services.json.';
+      }
+      final msg = e.toString();
+      return 'Google sign-in failed: ${msg.length > 90 ? msg.substring(0, 90) : msg}';
+    }
+  }
+
+  // ---------------- live hazard notifications ----------------
+
+  void startWatch() {
+    stopWatch();
+    if (!cloudUser || !alerts) return;
+    _firstSnap = true;
+    try {
+      _watch = FirebaseFirestore.instance
+          .collection('hazards')
+          .orderBy('time', descending: true)
+          .limit(50)
+          .snapshots()
+          .listen(_onSnap, onError: (_) {});
+    } catch (_) {}
+  }
+
+  void stopWatch() {
+    _watch?.cancel();
+    _watch = null;
+  }
+
+  Future<void> _onSnap(QuerySnapshot<Map<String, dynamic>> snap) async {
+    if (_firstSnap) {
+      _firstSnap = false;
+      return;
+    }
+    LatLng? me;
+    var changed = false;
+    for (final c in snap.docChanges) {
+      final d = c.doc.data();
+      if (d == null) continue;
+      final id = c.doc.id;
+      if (c.type == DocumentChangeType.added) {
+        if (hazards.any((h) => h.id == id)) continue;
+        try {
+          final h = Hazard.fromJson({...d, 'id': id, 'synced': true});
+          if (h.uid == uid) continue;
+          hazards.insert(
+            0,
+            Hazard(
+              id: h.id, type: h.type, risk: h.risk, lat: h.lat, lng: h.lng,
+              time: h.time, place: h.place, note: h.note, source: 'Community',
+              conf: h.conf, synced: true, uid: h.uid, status: h.status,
+            ),
+          );
+          changed = true;
+          final fresh = DateTime.now().difference(h.time).inMinutes < 30;
+          if (alerts && fresh && h.risk != Risk.low) {
+            me ??= await currentLocation();
+            final m = haversineM(me.lat, me.lng, h.lat, h.lng);
+            if (m <= 3000) {
+              final dist = m < 1000
+                  ? '${m.round()} m'
+                  : '${(m / 1000).toStringAsFixed(1)} km';
+              Notifier.show(
+                '${h.risk == Risk.high ? 'High-risk' : 'New'} ${h.type} nearby',
+                '$dist from you. Drive carefully.',
+              );
+            }
+          }
+        } catch (_) {}
+      } else if (c.type == DocumentChangeType.modified) {
+        final i = hazards.indexWhere((h) => h.id == id);
+        final st = d['status'];
+        if (i < 0 || st is! String || st == hazards[i].status) continue;
+        hazards[i].status = st;
+        changed = true;
+        if (alerts && hazards[i].uid == uid && uid.isNotEmpty) {
+          Notifier.show('Your report was updated',
+              '${hazards[i].type} is now: ${statusLabel(st)}');
+        }
+      }
+    }
+    if (changed) {
+      await _save();
+      notifyListeners();
+    }
+  }
+
   Future<void> continueOffline() async {
     loggedIn = true;
     offlineMode = true;
@@ -291,6 +420,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    stopWatch();
+    if (_gsiReady) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
     if (cloudReady) {
       try {
         await FirebaseAuth.instance.signOut();
@@ -307,13 +442,23 @@ class AppState extends ChangeNotifier {
     offlineMode = v;
     await _save();
     notifyListeners();
-    if (!v && cloudUser) syncNow();
+    if (v) {
+      stopWatch();
+    } else if (cloudUser) {
+      syncNow();
+      startWatch();
+    }
   }
 
   Future<void> setAlerts(bool v) async {
     alerts = v;
     await _save();
     notifyListeners();
+    if (v) {
+      startWatch();
+    } else {
+      stopWatch();
+    }
   }
 
   // ---------------- hazards + cloud sync ----------------

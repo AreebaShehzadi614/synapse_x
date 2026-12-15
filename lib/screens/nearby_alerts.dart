@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../notifications.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -72,6 +73,7 @@ class _NearbyAlertsState extends State<NearbyAlerts> {
     if (danger.isNotEmpty && danger.first.h.id != _lastWarned) {
       _lastWarned = danger.first.h.id;
       HapticFeedback.heavyImpact();
+      Notifier.show('Slow down!', '${danger.first.h.type} within 500 m of you.');
     }
   }
 

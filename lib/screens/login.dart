@@ -36,6 +36,18 @@ class _LoginScreenState extends State<LoginScreen> {
     _go();
   }
 
+  Future<void> _google() async {
+    setState(() => _busy = true);
+    final err = await appState.signInWithGoogle();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      return;
+    }
+    _go();
+  }
+
   Future<void> _offline() async {
     await appState.continueOffline();
     if (mounted) _go();
@@ -123,6 +135,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: CircularProgressIndicator(
                                 strokeWidth: 2.4, color: Colors.white))
                         : Text(_isLogin ? 'Login' : 'Create account'),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _google,
+                    icon: const Text('G',
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                    label: const Text('Continue with Google'),
                   ),
                   const SizedBox(height: 18),
                   Row(children: const [

@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'notifications.dart';
 import 'screens/splash.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -14,6 +15,7 @@ Future<void> main() async {
   } catch (_) {
     appState.cloudReady = false; // app still works fully offline
   }
+  await Notifier.init();
   runApp(const SynapseApp());
 }
 
