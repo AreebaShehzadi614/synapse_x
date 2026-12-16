@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../photo.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -192,6 +193,10 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
                       if (h.note.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Text(h.note, style: const TextStyle(fontSize: 13)),
+                      ],
+                      if (h.hasPhoto || h.photoPath.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        HazardPhoto(h),
                       ],
                       const SizedBox(height: 10),
                       Wrap(spacing: 8, children: [

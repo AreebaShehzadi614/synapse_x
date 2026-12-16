@@ -83,10 +83,6 @@ class Logo extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: const LinearGradient(
-              colors: [kPurple, Color(0xFFAB47BC)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight),
           boxShadow: [
             BoxShadow(
                 color: kPurple.withOpacity(.3),
@@ -94,6 +90,9 @@ class Logo extends StatelessWidget {
                 offset: const Offset(0, 10))
           ],
         ),
-        child: Icon(Icons.hub_rounded, color: Colors.white, size: size * .55),
+        child: ClipOval(
+          child: Image.asset('assets/icon/logo.png',
+              width: size, height: size, fit: BoxFit.cover),
+        ),
       );
 }

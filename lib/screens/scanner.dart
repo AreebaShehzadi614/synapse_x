@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../detector.dart';
+import '../photo.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -19,6 +22,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     ..repeat(reverse: true);
   final Detector _det = Detector();
   CameraController? _cam;
+  CameraImage? _lastFrame;
   String? _camError, _modelError;
   bool _modelReady = false, _running = false, _busy = false, _autoSave = true;
   double _thr = .35;
@@ -85,6 +89,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   Future<void> _onFrame(CameraImage img) async {
     if (_busy || !_running) return;
     _busy = true;
+    _lastFrame = img;
     try {
       final sw = Stopwatch()..start();
       final res = await _det.detect(
@@ -108,9 +113,28 @@ class _ScannerScreenState extends State<ScannerScreen>
   }
 
   Future<void> _save(Detection d) async {
+    // grab a photo of the current camera frame, with the detection box drawn
+    Uint8List? jpg;
+    final f = _lastFrame;
+    if (f != null && f.planes.length >= 3 && _cam != null) {
+      try {
+        jpg = await compute(encodeFrameJpeg, <Object>[
+          f.width,
+          f.height,
+          f.planes[0].bytesPerRow,
+          f.planes[1].bytesPerRow,
+          f.planes[1].bytesPerPixel ?? 1,
+          _cam!.description.sensorOrientation,
+          f.planes[0].bytes,
+          f.planes[1].bytes,
+          f.planes[2].bytes,
+          <double>[d.box.left, d.box.top, d.box.right, d.box.bottom],
+        ]);
+      } catch (_) {}
+    }
     final loc = await currentLocation();
     await appState.addHazard(d.name,
-        loc: loc, source: 'AI Scan', conf: d.conf);
+        loc: loc, source: 'AI Scan', conf: d.conf, photo: jpg);
     if (!mounted) return;
     setState(() => _saved++);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(

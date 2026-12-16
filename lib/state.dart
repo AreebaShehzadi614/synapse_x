@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'notifications.dart';
 
@@ -53,6 +56,8 @@ class Hazard {
   final String id, type, place, note, source;
   String uid;
   String status;
+  String photoPath;
+  bool hasPhoto;
   final Risk risk;
   final double lat, lng, conf;
   final DateTime time;
@@ -72,6 +77,8 @@ class Hazard {
     this.synced = true,
     this.uid = '',
     this.status = 'open',
+    this.photoPath = '',
+    this.hasPhoto = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -88,6 +95,8 @@ class Hazard {
         'synced': synced,
         'uid': uid,
         'status': status,
+        'photoPath': photoPath,
+        'hasPhoto': hasPhoto,
       };
 
   factory Hazard.fromJson(Map<String, dynamic> j) => Hazard(
@@ -104,6 +113,8 @@ class Hazard {
         synced: j['synced'] ?? true,
         uid: j['uid'] ?? '',
         status: j['status'] ?? 'open',
+        photoPath: j['photoPath'] ?? '',
+        hasPhoto: j['hasPhoto'] ?? false,
       );
 }
 
@@ -372,7 +383,7 @@ class AppState extends ChangeNotifier {
             Hazard(
               id: h.id, type: h.type, risk: h.risk, lat: h.lat, lng: h.lng,
               time: h.time, place: h.place, note: h.note, source: 'Community',
-              conf: h.conf, synced: true, uid: h.uid, status: h.status,
+              conf: h.conf, synced: true, uid: h.uid, status: h.status, hasPhoto: h.hasPhoto,
             ),
           );
           changed = true;
@@ -463,6 +474,51 @@ class AppState extends ChangeNotifier {
 
   // ---------------- hazards + cloud sync ----------------
 
+  final Map<String, Uint8List> _photoCache = {};
+
+  Future<File> _photoFile(String id) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final d = Directory('${dir.path}/photos');
+    if (!await d.exists()) await d.create(recursive: true);
+    return File('${d.path}/$id.jpg');
+  }
+
+  /// Local file first; otherwise download from the cloud once and cache it.
+  Future<Uint8List?> loadPhoto(Hazard h) async {
+    final c = _photoCache[h.id];
+    if (c != null) return c;
+    try {
+      if (h.photoPath.isNotEmpty) {
+        final f = File(h.photoPath);
+        if (await f.exists()) {
+          final b = await f.readAsBytes();
+          _photoCache[h.id] = b;
+          return b;
+        }
+      }
+      if (h.hasPhoto && cloudUser) {
+        final doc = await FirebaseFirestore.instance
+            .collection('photos')
+            .doc(h.id)
+            .get()
+            .timeout(const Duration(seconds: 12));
+        final data = doc.data()?['data'];
+        if (data is String) {
+          final b = base64Decode(data);
+          _photoCache[h.id] = b;
+          try {
+            final f = await _photoFile(h.id);
+            await f.writeAsBytes(b);
+            h.photoPath = f.path;
+            await _save();
+          } catch (_) {}
+          return b;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   static const authorityCode = 'SYNAPSE-AUTH'; // demo only
 
   Future<bool> unlockAuthority(String code) async {
@@ -501,7 +557,8 @@ class AppState extends ChangeNotifier {
       String note = '',
       String source = 'Citizen',
       double conf = 1,
-      Risk? risk}) async {
+      Risk? risk,
+      Uint8List? photo}) async {
     final h = Hazard(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       type: type,
@@ -516,6 +573,15 @@ class AppState extends ChangeNotifier {
       uid: uid,
       synced: cloudReady ? false : !offlineMode,
     );
+    if (photo != null) {
+      try {
+        final f = await _photoFile(h.id);
+        await f.writeAsBytes(photo);
+        h.photoPath = f.path;
+        h.hasPhoto = true;
+        _photoCache[h.id] = photo;
+      } catch (_) {}
+    }
     hazards.insert(0, h);
     await _save();
     notifyListeners();
@@ -541,15 +607,32 @@ class AppState extends ChangeNotifier {
             .delete()
             .timeout(const Duration(seconds: 8));
       } catch (_) {}
+      try {
+        await FirebaseFirestore.instance
+            .collection('photos')
+            .doc(id)
+            .delete()
+            .timeout(const Duration(seconds: 8));
+      } catch (_) {}
     }
   }
 
   Future<bool> _upload(Hazard h) async {
     try {
+      if (h.hasPhoto && h.photoPath.isNotEmpty) {
+        final pf = File(h.photoPath);
+        if (await pf.exists()) {
+          await FirebaseFirestore.instance.collection('photos').doc(h.id).set({
+            'data': base64Encode(await pf.readAsBytes()),
+            'uid': uid,
+            'time': h.time.toIso8601String(),
+          }).timeout(const Duration(seconds: 15));
+        }
+      }
       await FirebaseFirestore.instance
           .collection('hazards')
           .doc(h.id)
-          .set({...h.toJson(), 'synced': true, 'uid': uid, 'by': name})
+          .set({...(h.toJson()..remove('photoPath')), 'synced': true, 'uid': uid, 'by': name})
           .timeout(const Duration(seconds: 8));
       h.synced = true;
       return true;
@@ -598,7 +681,7 @@ class AppState extends ChangeNotifier {
             hazards.add(Hazard(
               id: h.id, type: h.type, risk: h.risk, lat: h.lat, lng: h.lng,
               time: h.time, place: h.place, note: h.note,
-              source: 'Community', conf: h.conf, synced: true, uid: h.uid, status: h.status,
+              source: 'Community', conf: h.conf, synced: true, uid: h.uid, status: h.status, hasPhoto: h.hasPhoto,
             ));
           } else {
             hazards.add(h);

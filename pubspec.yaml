@@ -20,6 +20,8 @@ dependencies:
   latlong2: ^0.9.1
   flutter_local_notifications: ^22.2.0
   google_sign_in: ^7.2.0
+  path_provider: ^2.1.5
+  image: ^4.5.0
 
 dev_dependencies:
   flutter_test:
@@ -31,10 +33,11 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: "assets/icon/icon.png"
-  adaptive_icon_background: "#6A1B9A"
+  adaptive_icon_background: "assets/icon/icon_bg.png"
   adaptive_icon_foreground: "assets/icon/icon_fg.png"
 
 flutter:
   uses-material-design: true
   assets:
     - assets/models/best.tflite
+    - assets/icon/logo.png
