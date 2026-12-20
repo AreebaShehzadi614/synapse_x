@@ -1,5 +1,9 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart' as ll;
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -49,30 +53,78 @@ class _RouteResult {
   final double km;
   final List<_Near> near;
   final int score;
-  _RouteResult(this.km, this.near, this.score);
+  final List<ll.LatLng> points;
+  final bool real; // true = real road route from OSRM
+  final double corridorM;
+  final double? minutes;
+  _RouteResult(this.km, this.near, this.score, this.points,
+      {this.real = false, this.corridorM = 300, this.minutes});
   Risk get risk => _levelFor(score, med: 3, high: 7);
 }
 
-/// Hazards within [corridorM] metres of the straight line A -> B.
-_RouteResult checkRoute(LatLng a, LatLng b, List<Hazard> hs, {double corridorM = 300}) {
-  final lat0 = (a.lat + b.lat) / 2;
-  final kx = 111320 * cos(lat0 * pi / 180), ky = 110540.0;
-  double x(double lng) => (lng - a.lng) * kx;
-  double y(double lat) => (lat - a.lat) * ky;
-  final bx = x(b.lng), by = y(b.lat);
-  final len2 = bx * bx + by * by;
+/// Hazards within [corridorM] metres of a path (list of points).
+_RouteResult checkPath(List<ll.LatLng> pts, List<Hazard> hs,
+    {double corridorM = 300, bool real = false, double? minutes}) {
+  final o = pts.first;
+  final kx = 111320 * cos(o.latitude * pi / 180), ky = 110540.0;
+  final xs = [for (final p in pts) (p.longitude - o.longitude) * kx];
+  final ys = [for (final p in pts) (p.latitude - o.latitude) * ky];
+  final cum = List<double>.filled(pts.length, 0);
+  for (var i = 1; i < pts.length; i++) {
+    final dx = xs[i] - xs[i - 1], dy = ys[i] - ys[i - 1];
+    cum[i] = cum[i - 1] + sqrt(dx * dx + dy * dy);
+  }
+  final total = cum.last;
   final near = <_Near>[];
   for (final h in hs) {
-    final px = x(h.lng), py = y(h.lat);
-    var t = len2 == 0 ? 0.0 : (px * bx + py * by) / len2;
-    t = t.clamp(0.0, 1.0);
-    final dx = px - t * bx, dy = py - t * by;
-    final d = sqrt(dx * dx + dy * dy);
-    if (d <= corridorM) near.add(_Near(h, t, d));
+    final px = (h.lng - o.longitude) * kx, py = (h.lat - o.latitude) * ky;
+    var best = double.infinity, along = 0.0;
+    for (var i = 0; i < pts.length - 1; i++) {
+      final dx = xs[i + 1] - xs[i], dy = ys[i + 1] - ys[i];
+      final l2 = dx * dx + dy * dy;
+      final t = l2 == 0 ? 0.0 : (((px - xs[i]) * dx + (py - ys[i]) * dy) / l2).clamp(0.0, 1.0).toDouble();
+      final ex = px - (xs[i] + t * dx), ey = py - (ys[i] + t * dy);
+      final d = sqrt(ex * ex + ey * ey);
+      if (d < best) {
+        best = d;
+        along = cum[i] + t * sqrt(l2);
+      }
+    }
+    if (best <= corridorM) near.add(_Near(h, total == 0 ? 0 : along / total, best));
   }
   near.sort((p, q) => p.t.compareTo(q.t));
   final score = near.fold<int>(0, (s, n) => s + _weight(n.h.risk));
-  return _RouteResult(sqrt(len2) / 1000, near, score);
+  return _RouteResult(total / 1000, near, score, pts,
+      real: real, corridorM: corridorM, minutes: minutes);
+}
+
+/// Straight line A -> B (fallback when there is no internet).
+_RouteResult checkRoute(LatLng a, LatLng b, List<Hazard> hs, {double corridorM = 300}) =>
+    checkPath([ll.LatLng(a.lat, a.lng), ll.LatLng(b.lat, b.lng)], hs, corridorM: corridorM);
+
+/// Real road route from the free OSRM demo server. Returns null on any failure.
+Future<(List<ll.LatLng>, double)?> _osrm(ll.LatLng a, ll.LatLng b) async {
+  try {
+    final url = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/'
+        '${a.longitude},${a.latitude};${b.longitude},${b.latitude}'
+        '?overview=full&geometries=geojson');
+    final res = await http
+        .get(url, headers: {'User-Agent': 'SynapseX/1.0 (student project)'})
+        .timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) return null;
+    final j = jsonDecode(res.body) as Map<String, dynamic>;
+    if (j['code'] != 'Ok') return null;
+    final r = (j['routes'] as List).first as Map<String, dynamic>;
+    final coords = [
+      for (final c in (r['geometry']['coordinates'] as List))
+        ll.LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())
+    ];
+    if (coords.length < 2) return null;
+    return (coords, (r['duration'] as num).toDouble());
+  } catch (_) {
+    return null;
+  }
 }
 
 class SafeRouteScreen extends StatelessWidget {
@@ -198,18 +250,88 @@ class _RouteTabState extends State<_RouteTab> {
   bool _busy = false;
   _RouteResult? _res;
   String _label = '';
+  String _note = '';
 
   Future<void> _check(List<Hotspot> spots) async {
-    setState(() => _busy = true);
-    final a = _from == -1 ? await currentLocation() : LatLng(spots[_from].lat, spots[_from].lng);
-    final b = LatLng(spots[_to].lat, spots[_to].lng);
-    final r = checkRoute(a, b, appState.hazards);
+    setState(() {
+      _busy = true;
+      _note = '';
+    });
+    final a0 = _from == -1 ? await currentLocation() : LatLng(spots[_from].lat, spots[_from].lng);
+    final a = ll.LatLng(a0.lat, a0.lng);
+    final b = ll.LatLng(spots[_to].lat, spots[_to].lng);
+    _RouteResult r;
+    var note = '';
+    if (appState.offlineMode) {
+      r = checkPath([a, b], appState.hazards);
+      note = 'Offline mode: straight-line check used. Turn offline mode off for the real road route.';
+    } else {
+      final f = await _osrm(a, b);
+      if (f == null) {
+        r = checkPath([a, b], appState.hazards);
+        note = 'Could not reach the routing service, so a straight-line check was used.';
+      } else {
+        r = checkPath(f.$1, appState.hazards,
+            corridorM: 150, real: true, minutes: f.$2 / 60);
+      }
+    }
     if (!mounted) return;
     setState(() {
       _res = r;
       _busy = false;
+      _note = note;
       _label = '${_from == -1 ? 'My location' : spots[_from].name} → ${spots[_to].name}';
     });
+  }
+
+  Widget _routeMap(_RouteResult r) {
+    Marker pin(ll.LatLng p, IconData i, Color c, double s) => Marker(
+          point: p,
+          width: s,
+          height: s,
+          alignment: Alignment.topCenter,
+          child: Icon(i, size: s, color: c),
+        );
+    return Container(
+      height: 260,
+      margin: const EdgeInsets.only(top: 12),
+      decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: kBorder, width: 1.5)),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: FlutterMap(
+          key: ValueKey(r.hashCode),
+          options: MapOptions(
+            initialCameraFit: CameraFit.bounds(
+              bounds: LatLngBounds.fromPoints(r.points),
+              padding: const EdgeInsets.all(36),
+              maxZoom: 16,
+            ),
+            interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag),
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.example.synapse_x',
+            ),
+            PolylineLayer(polylines: [
+              Polyline(points: r.points, strokeWidth: 5, color: kPurple),
+            ]),
+            MarkerLayer(markers: [
+              for (final n in r.near)
+                pin(ll.LatLng(n.h.lat, n.h.lng), Icons.location_on, riskColor(n.h.risk), 34),
+              pin(r.points.first, Icons.trip_origin, kPurple, 26),
+              pin(r.points.last, Icons.flag, kPurple, 34),
+            ]),
+            const RichAttributionWidget(
+              attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -259,10 +381,21 @@ class _RouteTabState extends State<_RouteTab> {
                 RiskChip(r.risk),
               ]),
               const SizedBox(height: 6),
-              Text('${r.km.toStringAsFixed(1)} km • ${r.near.length} hazard(s) within 300 m • score ${r.score}',
+              Text(
+                  '${r.km.toStringAsFixed(1)} km${r.minutes != null ? ' • ~${r.minutes!.round()} min' : ''}'
+                  ' • ${r.near.length} hazard(s) within ${r.corridorM.round()} m${r.real ? ' of the road' : ''}'
+                  ' • score ${r.score}',
                   style: const TextStyle(color: kMuted, fontSize: 12)),
-              const SizedBox(height: 12),
-              SizedBox(height: 56, child: CustomPaint(painter: _StripPainter(r.near), size: Size.infinite)),
+              if (_note.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(_note, style: const TextStyle(color: kMuted, fontSize: 12)),
+              ],
+              if (r.real)
+                _routeMap(r)
+              else ...[
+                const SizedBox(height: 12),
+                SizedBox(height: 56, child: CustomPaint(painter: _StripPainter(r.near), size: Size.infinite)),
+              ],
               const SizedBox(height: 10),
               Text(
                 switch (r.risk) {
@@ -285,7 +418,7 @@ class _RouteTabState extends State<_RouteTab> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(n.h.type, style: const TextStyle(fontWeight: FontWeight.w800)),
-                      Text('${(n.t * r.km).toStringAsFixed(1)} km from start • ${n.dist.round()} m off the line',
+                      Text('${(n.t * r.km).toStringAsFixed(1)} km from start • ${n.dist.round()} m ${r.real ? 'from the road' : 'off the line'}',
                           style: const TextStyle(color: kMuted, fontSize: 12)),
                     ]),
                   ),
@@ -294,9 +427,11 @@ class _RouteTabState extends State<_RouteTab> {
               ),
             ),
           const SizedBox(height: 6),
-          const Text(
-            'Note: this checks a straight-line corridor between two points. Real road routing needs Google Maps Directions (planned).',
-            style: TextStyle(color: kMuted, fontSize: 12),
+          Text(
+            r.real
+                ? 'Route: real road route from the free OSRM service (driving). Hazards within 150 m of the road are counted.'
+                : 'Note: this is a straight-line corridor between two points, not a real road route.',
+            style: const TextStyle(color: kMuted, fontSize: 12),
           ),
         ],
       ],
