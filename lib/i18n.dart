@@ -254,4 +254,15 @@ const Map<String, String> _ur = {
   'Could not open the camera or gallery': 'کیمرہ یا گیلری نہیں کھل سکی',
   'Copy location link': 'لوکیشن کا لنک کاپی کریں',
   'Location link copied. Paste it in WhatsApp or SMS.': 'لوکیشن کا لنک کاپی ہو گیا۔ اسے واٹس ایپ یا ایس ایم ایس میں پیسٹ کریں۔',
+  // ---- 3D twin ----
+  'Refresh': 'ریفریش',
+  'GPS unavailable: demo view around the newest saved hazard.': 'جی پی ایس دستیاب نہیں: تازہ ترین محفوظ خطرے کے گرد نمونہ منظر۔',
+  'Direction: your direction of travel is ahead.': 'سمت: آپ کے سفر کی سمت سامنے ہے۔',
+  'Direction: north is ahead. Move to set your direction.': 'سمت: شمال سامنے ہے۔ سمت طے کرنے کے لیے چلیں۔',
+  'on your right': 'آپ کے دائیں',
+  'on your left': 'آپ کے بائیں',
+  'straight ahead': 'بالکل سامنے',
+  '{d} m ahead • {side}': '{d} میٹر آگے • {side}',
+  'No hazards within {r} m ahead.': 'آگے {r} میٹر کے اندر کوئی خطرہ نہیں۔',
+  '{n} more hazard(s) behind you.': 'آپ کے پیچھے {n} اور خطرہ۔',
 };
