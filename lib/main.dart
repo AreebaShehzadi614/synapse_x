@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'i18n.dart';
 import 'notifications.dart';
 import 'screens/splash.dart';
 import 'state.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   } catch (_) {
     appState.cloudReady = false; // app still works fully offline
   }
+  await langCtl.load();
   await Notifier.init();
   runApp(const SynapseApp());
 }
@@ -22,10 +24,15 @@ Future<void> main() async {
 class SynapseApp extends StatelessWidget {
   const SynapseApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'SYNAPSE X',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        home: const SplashScreen(),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: langCtl,
+        builder: (_, __) => MaterialApp(
+          title: 'SYNAPSE X',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(),
+          builder: (ctx, child) =>
+              Directionality(textDirection: langCtl.dir, child: child!),
+          home: const SplashScreen(),
+        ),
       );
 }

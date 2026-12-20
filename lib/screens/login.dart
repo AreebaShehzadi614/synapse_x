@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -55,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return LangBuilder(builder: (context) => Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -65,16 +66,24 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: () => langCtl.set(!langCtl.ur),
+                      icon: const Icon(Icons.language, size: 18),
+                      label: Text(langCtl.ur ? 'English' : 'اردو'),
+                    ),
+                  ),
                   const Center(child: Logo(size: 76)),
                   const SizedBox(height: 18),
-                  const Text('SYNAPSE X',
+                  Text(tr('SYNAPSE X'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 4)),
                   const SizedBox(height: 4),
-                  const Text('Making Roads Smarter. Making Journeys Safer.',
+                  Text(tr('Making Roads Smarter. Making Journeys Safer.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: kMuted, fontSize: 13)),
                   const SizedBox(height: 28),
@@ -84,30 +93,30 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: kLavender,
                         borderRadius: BorderRadius.circular(16)),
                     child: Row(children: [
-                      _tab('Login', _isLogin, () => setState(() => _isLogin = true)),
-                      _tab('Sign Up', !_isLogin, () => setState(() => _isLogin = false)),
+                      _tab(tr('Login'), _isLogin, () => setState(() => _isLogin = true)),
+                      _tab(tr('Sign Up'), !_isLogin, () => setState(() => _isLogin = false)),
                     ]),
                   ),
                   const SizedBox(height: 22),
                   if (!_isLogin) ...[
                     TextFormField(
                       controller: _name,
-                      decoration: const InputDecoration(
-                          labelText: 'Full name',
+                      decoration: InputDecoration(
+                          labelText: tr('Full name'),
                           prefixIcon: Icon(Icons.person_outline)),
                       validator: (v) =>
-                          (v == null || v.trim().length < 2) ? 'Enter your name' : null,
+                          (v == null || v.trim().length < 2) ? tr('Enter your name') : null,
                     ),
                     const SizedBox(height: 14),
                   ],
                   TextFormField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                        labelText: 'Email',
+                    decoration: InputDecoration(
+                          labelText: tr('Email'),
                         prefixIcon: Icon(Icons.mail_outline)),
                     validator: (v) => (v == null || !v.contains('@') || !v.contains('.'))
-                        ? 'Enter a valid email'
+                        ? tr('Enter a valid email')
                         : null,
                   ),
                   const SizedBox(height: 14),
@@ -115,7 +124,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _pass,
                     obscureText: _hide,
                     decoration: InputDecoration(
-                      labelText: 'Password',
+                      labelText: tr('Password'),
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         icon: Icon(_hide ? Icons.visibility_off : Icons.visibility),
@@ -123,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     validator: (v) =>
-                        (v == null || v.length < 6) ? 'Minimum 6 characters' : null,
+                        (v == null || v.length < 6) ? tr('Minimum 6 characters') : null,
                   ),
                   const SizedBox(height: 22),
                   FilledButton(
@@ -134,32 +143,31 @@ class _LoginScreenState extends State<LoginScreen> {
                             height: 22,
                             child: CircularProgressIndicator(
                                 strokeWidth: 2.4, color: Colors.white))
-                        : Text(_isLogin ? 'Login' : 'Create account'),
+                        : Text(_isLogin ? tr('Login') : tr('Create account')),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _google,
-                    icon: const Text('G',
+                    icon: Text(tr('G'),
                         style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                    label: const Text('Continue with Google'),
+                    label: Text(tr('Continue with Google')),
                   ),
                   const SizedBox(height: 18),
-                  Row(children: const [
+                  Row(children: [
                     Expanded(child: Divider(color: kBorder)),
                     Padding(
                         padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('or', style: TextStyle(color: kMuted))),
+                        child: Text(tr('or'), style: TextStyle(color: kMuted))),
                     Expanded(child: Divider(color: kBorder)),
                   ]),
                   const SizedBox(height: 18),
                   OutlinedButton.icon(
                     onPressed: _offline,
                     icon: const Icon(Icons.cloud_off_rounded),
-                    label: const Text('Continue in Offline Mode'),
+                    label: Text(tr('Continue in Offline Mode')),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
-                    'Offline mode saves hazards on your device and syncs them later.',
+                  Text(tr('Offline mode saves hazards on your device and syncs them later.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: kMuted, fontSize: 12),
                   ),
@@ -169,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _tab(String t, bool on, VoidCallback f) => Expanded(

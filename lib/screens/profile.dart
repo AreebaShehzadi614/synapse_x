@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -14,37 +15,38 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
-        title: const Text('Authority access'),
+        title: Text(tr('Authority access')),
         content: TextField(
             controller: c,
-            decoration: const InputDecoration(labelText: 'Access code')),
+            decoration: InputDecoration(
+                          labelText: tr('Access code'))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(90, 44)),
             onPressed: () async {
               final r = await appState.unlockAuthority(c.text);
               if (ctx.mounted) Navigator.pop(ctx, r);
             },
-            child: const Text('Unlock'),
+            child: Text(tr('Unlock')),
           ),
         ],
       ),
     );
     if (ok == false && context.mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Wrong access code')));
+          .showSnackBar(SnackBar(content: Text(tr('Wrong access code'))));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: appState,
+      listenable: Listenable.merge([appState, langCtl]),
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text('Profile & Settings')),
+        appBar: AppBar(title: Text(tr('Profile & Settings'))),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
           children: [
@@ -53,19 +55,42 @@ class ProfileScreen extends StatelessWidget {
                 const Logo(size: 84),
                 const SizedBox(height: 12),
                 Text(appState.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-                Text(appState.email.isEmpty ? 'Local profile (no account)' : appState.email,
+                Text(appState.email.isEmpty ? tr('Local profile (no account)') : appState.email,
                     style: const TextStyle(color: kMuted)),
               ]),
             ),
-            const SectionTitle('Preferences'),
+            SectionTitle(tr('Preferences')),
             PCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(children: [
+                    const Icon(Icons.language),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(tr('Language'),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    ChoiceChip(
+                      label: const Text('English'),
+                      selected: !langCtl.ur,
+                      onSelected: (_) => langCtl.set(false),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: const Text('اردو'),
+                      selected: langCtl.ur,
+                      onSelected: (_) => langCtl.set(true),
+                    ),
+                  ]),
+                ),
+                const Divider(color: kBorder),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.cloud_off_rounded),
-                  title: const Text('Offline mode', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Save data on device only', style: TextStyle(color: kMuted)),
+                  title: Text(tr('Offline mode'), style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(tr('Save data on device only'), style: TextStyle(color: kMuted)),
                   value: appState.offlineMode,
                   onChanged: appState.setOffline,
                 ),
@@ -73,20 +98,20 @@ class ProfileScreen extends StatelessWidget {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.notifications_active_outlined),
-                  title: const Text('Hazard alerts', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Nearby & high-risk warnings', style: TextStyle(color: kMuted)),
+                  title: Text(tr('Hazard alerts'), style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(tr('Nearby & high-risk warnings'), style: TextStyle(color: kMuted)),
                   value: appState.alerts,
                   onChanged: appState.setAlerts,
                 ),
               ]),
             ),
-            const SectionTitle('Data sync'),
+            SectionTitle(tr('Data sync')),
             PCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   const Icon(Icons.sync),
                   const SizedBox(width: 12),
-                  Expanded(child: Text('${appState.pending} report(s) pending sync', style: const TextStyle(fontWeight: FontWeight.w700))),
+                  Expanded(child: Text(tr('{n} report(s) pending sync', {'n': appState.pending}), style: const TextStyle(fontWeight: FontWeight.w700))),
                 ]),
                 const SizedBox(height: 14),
                 FilledButton.icon(
@@ -95,17 +120,17 @@ class ProfileScreen extends StatelessWidget {
                       : () async {
                           final ok = await appState.syncNow();
                           if (ok && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All reports synced')));
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('All reports synced'))));
                           }
                         },
                   icon: appState.syncing
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.cloud_upload_outlined),
-                  label: Text(appState.offlineMode ? 'Turn off offline mode to sync' : 'Sync now'),
+                  label: Text(appState.offlineMode ? tr('Turn off offline mode to sync') : tr('Sync now')),
                 ),
               ]),
             ),
-            const SectionTitle('Authority'),
+            SectionTitle(tr('Authority')),
             PCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
@@ -114,8 +139,8 @@ class ProfileScreen extends StatelessWidget {
                   Expanded(
                     child: Text(
                         appState.authority
-                            ? 'Authority access enabled'
-                            : 'For municipal / road department staff',
+                            ? tr('Authority access enabled')
+                            : tr('For municipal / road department staff'),
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ]),
@@ -125,25 +150,25 @@ class ProfileScreen extends StatelessWidget {
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const AuthorityScreen())),
                     icon: const Icon(Icons.dashboard_customize_outlined),
-                    label: const Text('Open authority dashboard'),
+                    label: Text(tr('Open authority dashboard')),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
                       onPressed: appState.lockAuthority,
-                      child: const Text('Disable authority access')),
+                      child: Text(tr('Disable authority access'))),
                 ] else
                   OutlinedButton.icon(
                     onPressed: () => _askCode(context),
                     icon: const Icon(Icons.key_rounded),
-                    label: const Text('Enter access code'),
+                    label: Text(tr('Enter access code')),
                   ),
               ]),
             ),
-            const SectionTitle('About'),
-            const PCard(
+            SectionTitle(tr('About')),
+            PCard(
               child: Text(
-                'SYNAPSE X v1.0\nAI Detection + GPS Intelligence + Community Reporting + Predictive Road Safety + 3D Visualization.',
-                style: TextStyle(height: 1.5),
+                tr('SYNAPSE X v1.0\nAI Detection + GPS Intelligence + Community Reporting + Predictive Road Safety + 3D Visualization.'),
+                style: const TextStyle(height: 1.5),
               ),
             ),
             const SizedBox(height: 22),
@@ -156,7 +181,7 @@ class ProfileScreen extends StatelessWidget {
                 }
               },
               icon: const Icon(Icons.logout),
-              label: const Text('Logout'),
+              label: Text(tr('Logout')),
             ),
           ],
         ),
