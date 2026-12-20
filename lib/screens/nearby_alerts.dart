@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../i18n.dart';
 import '../notifications.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -73,23 +74,24 @@ class _NearbyAlertsState extends State<NearbyAlerts> {
     if (danger.isNotEmpty && danger.first.h.id != _lastWarned) {
       _lastWarned = danger.first.h.id;
       HapticFeedback.heavyImpact();
-      Notifier.show('Slow down!', '${danger.first.h.type} within 500 m of you.');
+      Notifier.show(tr('Slow down!'),
+          tr('{type} within 500 m of you.', {'type': tr(danger.first.h.type)}));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: appState,
+      listenable: Listenable.merge([appState, langCtl]),
       builder: (context, _) {
         if (!appState.alerts) {
-          return const PCard(
+          return PCard(
             child: Row(children: [
-              Icon(Icons.notifications_off_outlined),
-              SizedBox(width: 12),
+              const Icon(Icons.notifications_off_outlined),
+              const SizedBox(width: 12),
               Expanded(
-                  child: Text('Hazard alerts are off. Turn them on in Profile.',
-                      style: TextStyle(fontWeight: FontWeight.w600))),
+                  child: Text(tr('Hazard alerts are off. Turn them on in Profile.'),
+                      style: const TextStyle(fontWeight: FontWeight.w600))),
             ]),
           );
         }
@@ -98,9 +100,9 @@ class _NearbyAlertsState extends State<NearbyAlerts> {
         final hasHigh = near.any((n) => n.h.risk == Risk.high && n.m <= 500);
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Expanded(
-                child: Text('Nearby alerts (1 km)',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+            Expanded(
+                child: Text(tr('Nearby alerts (1 km)'),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
             _busy
                 ? const SizedBox(
                     width: 18,
@@ -113,15 +115,15 @@ class _NearbyAlertsState extends State<NearbyAlerts> {
           ]),
           const SizedBox(height: 6),
           if (_loc == null)
-            const PCard(child: Text('Getting your location...', style: TextStyle(color: kMuted)))
+            PCard(child: Text(tr('Getting your location...'), style: const TextStyle(color: kMuted)))
           else if (top.isEmpty)
-            const PCard(
+            PCard(
               child: Row(children: [
-                Icon(Icons.check_circle_outline),
-                SizedBox(width: 12),
+                const Icon(Icons.check_circle_outline),
+                const SizedBox(width: 12),
                 Expanded(
-                    child: Text('All clear. No saved hazards within 1 km.',
-                        style: TextStyle(fontWeight: FontWeight.w600))),
+                    child: Text(tr('All clear. No saved hazards within 1 km.'),
+                        style: const TextStyle(fontWeight: FontWeight.w600))),
               ]),
             )
           else ...[
@@ -135,9 +137,9 @@ class _NearbyAlertsState extends State<NearbyAlerts> {
                 child: Row(children: [
                   Icon(Icons.warning_amber_rounded, color: riskColor(Risk.high)),
                   const SizedBox(width: 10),
-                  const Expanded(
-                      child: Text('High-risk hazard ahead. Slow down!',
-                          style: TextStyle(fontWeight: FontWeight.w800))),
+                  Expanded(
+                      child: Text(tr('High-risk hazard ahead. Slow down!'),
+                          style: const TextStyle(fontWeight: FontWeight.w800))),
                 ]),
               ),
             for (final n in top)
@@ -149,8 +151,8 @@ class _NearbyAlertsState extends State<NearbyAlerts> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(n.h.type, style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text('${n.m < 1000 ? '${n.m.round()} m' : '1 km'} away • ${n.h.place}',
+                        Text(tr(n.h.type), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text(tr('{d} away • {p}', {'d': n.m < 1000 ? tr('{n} m', {'n': n.m.round()}) : tr('1 km'), 'p': n.h.place}),
                             style: const TextStyle(color: kMuted, fontSize: 12),
                             overflow: TextOverflow.ellipsis),
                       ]),

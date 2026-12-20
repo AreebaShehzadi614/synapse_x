@@ -397,8 +397,9 @@ class AppState extends ChangeNotifier {
                   ? '${m.round()} m'
                   : '${(m / 1000).toStringAsFixed(1)} km';
               Notifier.show(
-                '${h.risk == Risk.high ? 'High-risk' : 'New'} ${h.type} nearby',
-                '$dist from you. Drive carefully.',
+                tr(h.risk == Risk.high ? 'High-risk {type} nearby' : 'New {type} nearby',
+                    {'type': tr(h.type)}),
+                tr('{dist} from you. Drive carefully.', {'dist': dist}),
               );
             }
           }
@@ -410,8 +411,8 @@ class AppState extends ChangeNotifier {
         hazards[i].status = st;
         changed = true;
         if (alerts && hazards[i].uid == uid && uid.isNotEmpty) {
-          Notifier.show('Your report was updated',
-              '${hazards[i].type} is now: ${statusLabel(st)}');
+          Notifier.show(tr('Your report was updated'),
+              tr('{type} is now: {status}', {'type': tr(hazards[i].type), 'status': statusLabel(st)}));
         }
       }
     }
