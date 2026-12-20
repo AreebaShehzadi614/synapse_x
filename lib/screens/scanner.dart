@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../detector.dart';
 import '../photo.dart';
+import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -71,7 +72,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   Future<void> _toggle() async {
     if (!_camReady || !_modelReady) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_modelError ?? _camError ?? 'Camera/model still loading...')));
+          content: Text(tr(_modelError ?? _camError ?? 'Camera/model still loading...'))));
       return;
     }
     if (_running) {
@@ -138,8 +139,8 @@ class _ScannerScreenState extends State<ScannerScreen>
     if (!mounted) return;
     setState(() => _saved++);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-            '${d.name} saved (${(d.conf * 100).toStringAsFixed(0)}%)${appState.offlineMode ? ' • offline' : ''}')));
+        content: Text(tr('{name} saved ({p}%)', {'name': tr(d.name), 'p': (d.conf * 100).toStringAsFixed(0)}) +
+            (appState.offlineMode ? ' • ${tr('offline')}' : ''))));
   }
 
   @override
@@ -211,7 +212,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                           child: Container(
                             color: riskColor(hazardTypes[d.name]!),
                             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                            child: Text('${d.name} ${(d.conf * 100).toStringAsFixed(0)}%',
+                            child: Text('${tr(d.name)} ${(d.conf * 100).toStringAsFixed(0)}%',
                                 style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
                           ),
                         ),
@@ -226,7 +227,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(Icons.circle, size: 10, color: _running ? Colors.red : kMuted),
                         const SizedBox(width: 6),
-                        Text(_running ? 'LIVE • $_ms ms' : 'PAUSED',
+                        Text(_running ? tr('LIVE • {ms} ms', {'ms': _ms}) : tr('PAUSED'),
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                       ]),
                     ),
@@ -240,10 +241,10 @@ class _ScannerScreenState extends State<ScannerScreen>
         FilledButton.icon(
           onPressed: _toggle,
           icon: Icon(_running ? Icons.stop_rounded : Icons.play_arrow_rounded),
-          label: Text(_running ? 'Stop scanning' : 'Start scanning'),
+          label: Text(_running ? tr('Stop scanning') : tr('Start scanning')),
         ),
         const SizedBox(height: 6),
-        Center(child: Text(status, style: const TextStyle(color: kMuted, fontSize: 12))),
+        Center(child: Text(tr(status), style: const TextStyle(color: kMuted, fontSize: 12))),
         const SizedBox(height: 10),
         PCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -252,11 +253,11 @@ class _ScannerScreenState extends State<ScannerScreen>
               contentPadding: EdgeInsets.zero,
               value: _autoSave,
               onChanged: (v) => setState(() => _autoSave = v),
-              title: const Text('Auto-save with GPS', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('Saved this session: $_saved', style: const TextStyle(color: kMuted)),
+              title: Text(tr('Auto-save with GPS'), style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(tr('Saved this session: {n}', {'n': _saved}), style: const TextStyle(color: kMuted)),
             ),
             Row(children: [
-              const Text('Confidence', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(tr('Confidence'), style: TextStyle(fontWeight: FontWeight.w700)),
               Expanded(
                 child: Slider(
                   value: _thr,
@@ -271,9 +272,9 @@ class _ScannerScreenState extends State<ScannerScreen>
             ]),
           ]),
         ),
-        const SectionTitle('Live detections'),
+        SectionTitle(tr('Live detections')),
         if (_dets.isEmpty)
-          const PCard(child: Text('No detections. Start scanning and point the camera at the road.', style: TextStyle(color: kMuted))),
+          PCard(child: Text(tr('No detections. Start scanning and point the camera at the road.'), style: const TextStyle(color: kMuted))),
         for (final d in _dets)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -281,7 +282,7 @@ class _ScannerScreenState extends State<ScannerScreen>
               child: Row(children: [
                 Icon(hazardIcon(d.name)),
                 const SizedBox(width: 12),
-                Expanded(child: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w800))),
+                Expanded(child: Text(tr(d.name), style: const TextStyle(fontWeight: FontWeight.w800))),
                 Text('${(d.conf * 100).toStringAsFixed(0)}%', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(width: 10),
                 RiskChip(hazardTypes[d.name]!),
@@ -290,8 +291,7 @@ class _ScannerScreenState extends State<ScannerScreen>
             ),
           ),
         const SizedBox(height: 8),
-        const Text(
-          'Model accuracy is moderate (V2, mAP50 ≈ 0.40). Use it as a prototype, not for real safety decisions.',
+        Text(tr('Model accuracy is moderate (V2, mAP50 ≈ 0.40). Use it as a prototype, not for real safety decisions.'),
           style: TextStyle(color: kMuted, fontSize: 12),
         ),
       ],

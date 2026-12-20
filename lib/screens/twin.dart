@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -50,7 +51,7 @@ class _TwinScreenState extends State<TwinScreen>
           child: Row(children: [
             const Icon(Icons.threed_rotation),
             const SizedBox(width: 10),
-            const Text('View angle', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('View angle'), style: TextStyle(fontWeight: FontWeight.w700)),
             Expanded(
               child: Slider(
                 value: _horizon,
@@ -63,7 +64,7 @@ class _TwinScreenState extends State<TwinScreen>
             ),
           ]),
         ),
-        const SectionTitle('Hazards on this road'),
+        SectionTitle(tr('Hazards on this road')),
         for (var i = 0; i < hs.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -74,7 +75,7 @@ class _TwinScreenState extends State<TwinScreen>
                     backgroundColor: riskColor(hs[i].risk),
                     child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
                 const SizedBox(width: 12),
-                Expanded(child: Text('${hs[i].type} • ${hs[i].place}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                Expanded(child: Text('${tr(hs[i].type)} • ${hs[i].place}', style: const TextStyle(fontWeight: FontWeight.w700))),
                 RiskChip(hs[i].risk),
               ]),
             ),

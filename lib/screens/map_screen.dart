@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' as ll;
+import '../i18n.dart';
 import '../photo.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -47,11 +48,11 @@ class _MapScreenState extends State<MapScreen> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 18),
           children: [
-            _chip('All', _filter == null, () => setState(() => _filter = null)),
+            _chip(tr('All'), _filter == null, () => setState(() => _filter = null)),
             for (final r in Risk.values.reversed)
               _chip(riskLabel(r), _filter == r, () => setState(() => _filter = r)),
             const SizedBox(width: 8),
-            _chip(_street ? 'Street map' : 'Basic map', true,
+            _chip(_street ? tr('Street map') : tr('Basic map'), true,
                 () => setState(() => _street = !_street),
                 icon: _street ? Icons.public : Icons.grid_4x4),
           ],
@@ -143,7 +144,7 @@ class _MapScreenState extends State<MapScreen> {
 
   // ---------- basic offline canvas map ----------
   Widget _basicMap(List<Hazard> all, List<Hazard> hs) {
-    if (all.isEmpty) return const Center(child: Text('No hazards yet'));
+    if (all.isEmpty) return Center(child: Text(tr('No hazards yet')));
     final minLat = all.map((h) => h.lat).reduce(min), maxLat = all.map((h) => h.lat).reduce(max);
     final minLng = all.map((h) => h.lng).reduce(min), maxLng = all.map((h) => h.lng).reduce(max);
     final spanLat = max(maxLat - minLat, .002), spanLng = max(maxLng - minLng, .002);
@@ -201,14 +202,14 @@ class _MapScreenState extends State<MapScreen> {
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text(h.type, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+              Expanded(child: Text(tr(h.type), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
               RiskChip(h.risk),
             ]),
             const SizedBox(height: 10),
             Text(h.place, style: const TextStyle(fontWeight: FontWeight.w600)),
             Text('${h.lat.toStringAsFixed(5)}, ${h.lng.toStringAsFixed(5)}', style: const TextStyle(color: kMuted)),
             const SizedBox(height: 8),
-            Text('${h.source} • ${ago(h.time)} • ${statusLabel(h.status)} • ${h.synced ? 'Synced' : 'Pending sync'}',
+            Text('${tr(h.source)} • ${ago(h.time)} • ${statusLabel(h.status)} • ${h.synced ? tr('Synced') : tr('Pending sync')}',
                 style: const TextStyle(color: kMuted)),
             if (h.note.isNotEmpty) ...[const SizedBox(height: 8), Text(h.note)],
             if (h.hasPhoto || h.photoPath.isNotEmpty) ...[const SizedBox(height: 12), HazardPhoto(h)],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../i18n.dart';
 import '../photo.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -50,7 +51,7 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: appState,
+      listenable: Listenable.merge([appState, langCtl]),
       builder: (context, _) {
         final all = appState.hazards;
         int n(String s) => all.where((h) => h.status == s).length;
@@ -77,16 +78,16 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Authority Dashboard'),
+            title: Text(tr('Authority Dashboard')),
             actions: [
               IconButton(
-                tooltip: 'Copy report as CSV',
+                tooltip: tr('Copy report as CSV'),
                 icon: const Icon(Icons.copy_all_rounded),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: _csv(list)));
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('CSV copied. Paste it into Excel or Notepad.')));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(tr('CSV copied. Paste it into Excel or Notepad.'))));
                   }
                 },
               ),
@@ -96,22 +97,22 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
             children: [
               Row(children: [
-                _stat('Open', '$open', Icons.error_outline),
+                _stat(tr('Open'), '$open', Icons.error_outline),
                 const SizedBox(width: 12),
-                _stat('In progress', '$prog', Icons.build_circle_outlined),
+                _stat(tr('In progress'), '$prog', Icons.build_circle_outlined),
               ]),
               const SizedBox(height: 12),
               Row(children: [
-                _stat('Fixed', '$fixed', Icons.check_circle_outline),
+                _stat(tr('Fixed'), '$fixed', Icons.check_circle_outline),
                 const SizedBox(width: 12),
-                _stat('High-risk pending', '$highOpen', Icons.local_fire_department_outlined),
+                _stat(tr('High-risk pending'), '$highOpen', Icons.local_fire_department_outlined),
               ]),
               const SizedBox(height: 12),
               PCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    const Expanded(
-                        child: Text('Resolution rate',
+                    Expanded(
+                        child: Text(tr('Resolution rate'),
                             style: TextStyle(fontWeight: FontWeight.w800))),
                     Text('${(rate * 100).round()}%',
                         style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -125,7 +126,7 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
                 ]),
               ),
               if (spots.isNotEmpty) ...[
-                const SectionTitle('Areas needing repair first'),
+                SectionTitle(tr('Areas needing repair first')),
                 for (var i = 0; i < spots.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -142,7 +143,7 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(spots[i].name,
                                 style: const TextStyle(fontWeight: FontWeight.w800)),
-                            Text('${spots[i].items.length} pending • score ${spots[i].score}',
+                            Text(tr('{n} pending • score {s}', {'n': spots[i].items.length, 's': spots[i].score}),
                                 style: const TextStyle(color: kMuted, fontSize: 12)),
                           ]),
                         ),
@@ -151,27 +152,27 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
                     ),
                   ),
               ],
-              const SectionTitle('Hazard queue (highest priority first)'),
+              SectionTitle(tr('Hazard queue (highest priority first)')),
               SizedBox(
                 height: 44,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
-                  _chip('All', _status == 'all', () => setState(() => _status = 'all')),
-                  _chip('Open', _status == 'open', () => setState(() => _status = 'open')),
-                  _chip('In progress', _status == 'in_progress',
+                  _chip(tr('All'), _status == 'all', () => setState(() => _status = 'all')),
+                  _chip(tr('Open'), _status == 'open', () => setState(() => _status = 'open')),
+                  _chip(tr('In progress'), _status == 'in_progress',
                       () => setState(() => _status = 'in_progress')),
-                  _chip('Fixed', _status == 'fixed', () => setState(() => _status = 'fixed')),
+                  _chip(tr('Fixed'), _status == 'fixed', () => setState(() => _status = 'fixed')),
                 ]),
               ),
               SizedBox(
                 height: 44,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
-                  _chip('Any risk', _risk == null, () => setState(() => _risk = null)),
+                  _chip(tr('Any risk'), _risk == null, () => setState(() => _risk = null)),
                   for (final r in Risk.values.reversed)
                     _chip(riskLabel(r), _risk == r, () => setState(() => _risk = r)),
                 ]),
               ),
               const SizedBox(height: 8),
-              if (list.isEmpty) const PCard(child: Text('No hazards match this filter.')),
+              if (list.isEmpty) PCard(child: Text(tr('No hazards match this filter.'))),
               for (final h in list)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -182,8 +183,8 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(h.type, style: const TextStyle(fontWeight: FontWeight.w800)),
-                            Text('${h.place} • ${h.source} • ${ago(h.time)}',
+                            Text(tr(h.type), style: const TextStyle(fontWeight: FontWeight.w800)),
+                            Text('${h.place} • ${tr(h.source)} • ${ago(h.time)}',
                                 style: const TextStyle(color: kMuted, fontSize: 12),
                                 overflow: TextOverflow.ellipsis),
                           ]),
@@ -219,8 +220,7 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
                   ),
                 ),
               const SizedBox(height: 6),
-              const Text(
-                'Priority = risk level x 10 + days open (max 30). Demo access code is stored in the app; a real deployment would use Firebase roles.',
+              Text(tr('Priority = risk level x 10 + days open (max 30). Demo access code is stored in the app; a real deployment would use Firebase roles.'),
                 style: TextStyle(color: kMuted, fontSize: 12),
               ),
             ],

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' as ll;
+import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -36,7 +37,7 @@ List<Hotspot> buildHotspots(List<Hazard> hs) {
     final named = items.where((h) => h.place.isNotEmpty && !RegExp(r'^-?\d').hasMatch(h.place));
     final name = named.isNotEmpty
         ? named.first.place
-        : 'Area ${lat.toStringAsFixed(3)}, ${lng.toStringAsFixed(3)}';
+        : tr('Area {a}, {b}', {'a': lat.toStringAsFixed(3), 'b': lng.toStringAsFixed(3)});
     out.add(Hotspot(name, lat, lng, items));
   }
   out.sort((a, b) => b.score.compareTo(a.score));
@@ -135,12 +136,12 @@ class SafeRouteScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Safe Route & Hotspots'),
-          bottom: const TabBar(
+          title: Text(tr('Safe Route & Hotspots')),
+          bottom: TabBar(
             labelColor: kPurple,
             unselectedLabelColor: kMuted,
             indicatorColor: kPurple,
-            tabs: [Tab(text: 'Hotspots'), Tab(text: 'Route check')],
+            tabs: [Tab(text: tr('Hotspots')), Tab(text: tr('Route check'))],
           ),
         ),
         body: ListenableBuilder(
@@ -157,7 +158,7 @@ class _HotspotsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spots = buildHotspots(appState.hazards);
-    if (spots.isEmpty) return const Center(child: Text('No hazards saved yet'));
+    if (spots.isEmpty) return Center(child: Text(tr('No hazards saved yet')));
     final total = spots.fold<int>(0, (a, s) => a + s.score);
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
@@ -169,14 +170,14 @@ class _HotspotsTab extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Area danger index', style: TextStyle(fontWeight: FontWeight.w800)),
-                Text('${spots.length} hotspots • total score $total',
+                Text(tr('Area danger index'), style: TextStyle(fontWeight: FontWeight.w800)),
+                Text(tr('{n} hotspots • total score {t}', {'n': spots.length, 't': total}),
                     style: const TextStyle(color: kMuted, fontSize: 12)),
               ]),
             ),
           ]),
         ),
-        const SectionTitle('Ranked hotspots (most dangerous first)'),
+        SectionTitle(tr('Ranked hotspots (most dangerous first)')),
         for (var i = 0; i < spots.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -193,7 +194,7 @@ class _HotspotsTab extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(spots[i].name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('${spots[i].items.length} hazard(s) • score ${spots[i].score}',
+                    Text(tr('{n} hazard(s) • score {s}', {'n': spots[i].items.length, 's': spots[i].score}),
                         style: const TextStyle(color: kMuted, fontSize: 12)),
                   ]),
                 ),
@@ -202,8 +203,7 @@ class _HotspotsTab extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 6),
-        const Text(
-          'Score = High 3 + Medium 2 + Low 1 for every hazard within the same ~1 km area.',
+        Text(tr('Score = High 3 + Medium 2 + Low 1 for every hazard within the same ~1 km area.'),
           style: TextStyle(color: kMuted, fontSize: 12),
         ),
       ],
@@ -230,8 +230,8 @@ class _HotspotsTab extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 leading: Icon(Icons.warning_rounded, color: riskColor(h.risk)),
-                title: Text(h.type, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${h.source} • ${ago(h.time)}'),
+                title: Text(tr(h.type), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${tr(h.source)} • ${ago(h.time)}'),
                 trailing: RiskChip(h.risk),
               ),
           ]),
@@ -280,7 +280,7 @@ class _RouteTabState extends State<_RouteTab> {
       _res = r;
       _busy = false;
       _note = note;
-      _label = '${_from == -1 ? 'My location' : spots[_from].name} → ${spots[_to].name}';
+      _label = '${_from == -1 ? tr('My location') : spots[_from].name} → ${spots[_to].name}';
     });
   }
 
@@ -337,7 +337,7 @@ class _RouteTabState extends State<_RouteTab> {
   @override
   Widget build(BuildContext context) {
     final spots = buildHotspots(appState.hazards);
-    if (spots.length < 2) return const Center(child: Text('Need at least 2 hotspots'));
+    if (spots.length < 2) return Center(child: Text(tr('Need at least 2 hotspots')));
     if (_to >= spots.length) _to = 0;
     if (_from >= spots.length) _from = -1;
     final r = _res;
@@ -346,9 +346,9 @@ class _RouteTabState extends State<_RouteTab> {
       children: [
         DropdownButtonFormField<int>(
           value: _from,
-          decoration: const InputDecoration(labelText: 'From', prefixIcon: Icon(Icons.trip_origin)),
+          decoration: InputDecoration(labelText: tr('From'), prefixIcon: Icon(Icons.trip_origin)),
           items: [
-            const DropdownMenuItem(value: -1, child: Text('My location (GPS)')),
+            DropdownMenuItem(value: -1, child: Text(tr('My location (GPS)'))),
             for (var i = 0; i < spots.length; i++)
               DropdownMenuItem(value: i, child: Text(spots[i].name, overflow: TextOverflow.ellipsis)),
           ],
@@ -357,7 +357,7 @@ class _RouteTabState extends State<_RouteTab> {
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
           value: _to,
-          decoration: const InputDecoration(labelText: 'To', prefixIcon: Icon(Icons.flag_outlined)),
+          decoration: InputDecoration(labelText: tr('To'), prefixIcon: Icon(Icons.flag_outlined)),
           items: [
             for (var i = 0; i < spots.length; i++)
               DropdownMenuItem(value: i, child: Text(spots[i].name, overflow: TextOverflow.ellipsis)),
@@ -370,10 +370,10 @@ class _RouteTabState extends State<_RouteTab> {
           icon: _busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
               : const Icon(Icons.alt_route_rounded),
-          label: const Text('Check route safety'),
+          label: Text(tr('Check route safety')),
         ),
         if (r != null) ...[
-          const SectionTitle('Result'),
+          SectionTitle(tr('Result')),
           PCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -382,13 +382,17 @@ class _RouteTabState extends State<_RouteTab> {
               ]),
               const SizedBox(height: 6),
               Text(
-                  '${r.km.toStringAsFixed(1)} km${r.minutes != null ? ' • ~${r.minutes!.round()} min' : ''}'
-                  ' • ${r.near.length} hazard(s) within ${r.corridorM.round()} m${r.real ? ' of the road' : ''}'
-                  ' • score ${r.score}',
+                  tr('{km} km', {'km': r.km.toStringAsFixed(1)}) +
+                      (r.minutes != null ? ' • ${tr('~{m} min', {'m': r.minutes!.round()})}' : '') +
+                      ' • ' +
+                      tr(r.real ? '{n} hazard(s) within {d} m of the road' : '{n} hazard(s) within {d} m',
+                          {'n': r.near.length, 'd': r.corridorM.round()}) +
+                      ' • ' +
+                      tr('score {s}', {'s': r.score}),
                   style: const TextStyle(color: kMuted, fontSize: 12)),
               if (_note.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text(_note, style: const TextStyle(color: kMuted, fontSize: 12)),
+                Text(tr(_note), style: const TextStyle(color: kMuted, fontSize: 12)),
               ],
               if (r.real)
                 _routeMap(r)
@@ -399,15 +403,15 @@ class _RouteTabState extends State<_RouteTab> {
               const SizedBox(height: 10),
               Text(
                 switch (r.risk) {
-                  Risk.low => 'Route looks fairly safe. Stay alert as usual.',
-                  Risk.medium => 'Some hazards on this route. Reduce speed near the marked points.',
-                  Risk.high => 'High-risk route. Consider another road or travel in daylight, slowly.',
+                  Risk.low => tr('Route looks fairly safe. Stay alert as usual.'),
+                  Risk.medium => tr('Some hazards on this route. Reduce speed near the marked points.'),
+                  Risk.high => tr('High-risk route. Consider another road or travel in daylight, slowly.'),
                 },
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ]),
           ),
-          if (r.near.isNotEmpty) const SectionTitle('Hazards along the way'),
+          if (r.near.isNotEmpty) SectionTitle(tr('Hazards along the way')),
           for (final n in r.near)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -417,8 +421,8 @@ class _RouteTabState extends State<_RouteTab> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(n.h.type, style: const TextStyle(fontWeight: FontWeight.w800)),
-                      Text('${(n.t * r.km).toStringAsFixed(1)} km from start • ${n.dist.round()} m ${r.real ? 'from the road' : 'off the line'}',
+                      Text(tr(n.h.type), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text(tr(r.real ? '{km} km from start • {m} m from the road' : '{km} km from start • {m} m off the line', {'km': (n.t * r.km).toStringAsFixed(1), 'm': n.dist.round()}),
                           style: const TextStyle(color: kMuted, fontSize: 12)),
                     ]),
                   ),
@@ -428,9 +432,9 @@ class _RouteTabState extends State<_RouteTab> {
             ),
           const SizedBox(height: 6),
           Text(
-            r.real
+            tr(r.real
                 ? 'Route: real road route from the free OSRM service (driving). Hazards within 150 m of the road are counted.'
-                : 'Note: this is a straight-line corridor between two points, not a real road route.',
+                : 'Note: this is a straight-line corridor between two points, not a real road route.'),
             style: const TextStyle(color: kMuted, fontSize: 12),
           ),
         ],
