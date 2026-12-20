@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -25,9 +26,9 @@ class DashboardScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
       children: [
-        Text('Hello, ${appState.name} 👋',
+        Text(tr('Hello, {name} 👋', {'name': appState.name}),
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-        const Text('Your road intelligence overview',
+        Text(tr('Your road intelligence overview'),
             style: TextStyle(color: kMuted)),
         const SizedBox(height: 16),
         if (appState.offlineMode)
@@ -38,7 +39,7 @@ class DashboardScreen extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                   child: Text(
-                      'Offline mode: ${appState.pending} report(s) saved on device, waiting to sync.',
+                      tr('Offline mode: {n} report(s) saved on device, waiting to sync.', {'n': appState.pending}),
                       style: const TextStyle(fontWeight: FontWeight.w600))),
             ]),
           ),
@@ -46,42 +47,42 @@ class DashboardScreen extends StatelessWidget {
         const NearbyAlerts(),
         const SizedBox(height: 14),
         Row(children: [
-          _stat('Total hazards', '${hs.length}', Icons.warning_amber_rounded),
+          _stat(tr('Total hazards'), '${hs.length}', Icons.warning_amber_rounded),
           const SizedBox(width: 12),
-          _stat('High risk', '${appState.highCount}', Icons.local_fire_department_rounded),
+          _stat(tr('High risk'), '${appState.highCount}', Icons.local_fire_department_rounded),
         ]),
         const SizedBox(height: 12),
         Row(children: [
-          _stat('Pending sync', '${appState.pending}', Icons.sync_problem_rounded),
+          _stat(tr('Pending sync'), '${appState.pending}', Icons.sync_problem_rounded),
           const SizedBox(width: 12),
-          _stat('This week', '${weekly.fold<int>(0, (a, b) => a + b)}', Icons.calendar_month_rounded),
+          _stat(tr('This week'), '${weekly.fold<int>(0, (a, b) => a + b)}', Icons.calendar_month_rounded),
         ]),
-        const SectionTitle('Quick actions'),
+        SectionTitle(tr('Quick actions')),
         Row(children: [
-          _action(Icons.center_focus_strong, 'Scan road', () => onGo(1)),
-          _action(Icons.map, 'Hazard map', () => onGo(2)),
-          _action(Icons.view_in_ar, '3D twin', () => onGo(3)),
-          _action(Icons.add_location_alt, 'Report', () => onGo(4)),
+          _action(Icons.center_focus_strong, tr('Scan road'), () => onGo(1)),
+          _action(Icons.map, tr('Hazard map'), () => onGo(2)),
+          _action(Icons.view_in_ar, tr('3D twin'), () => onGo(3)),
+          _action(Icons.add_location_alt, tr('Report'), () => onGo(4)),
         ]),
         const SizedBox(height: 14),
         PCard(
           onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const SafeRouteScreen())),
-          child: Row(children: const [
-            Icon(Icons.alt_route_rounded, size: 28),
-            SizedBox(width: 12),
+          child: Row(children: [
+            const Icon(Icons.alt_route_rounded, size: 28),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Safe Route & Hotspots',
+                Text(tr('Safe Route & Hotspots'),
                     style: TextStyle(fontWeight: FontWeight.w800)),
-                Text('Ranked danger zones and route risk check',
+                Text(tr('Ranked danger zones and route risk check'),
                     style: TextStyle(color: kMuted, fontSize: 12)),
               ]),
             ),
-            Icon(Icons.chevron_right),
+            const Icon(Icons.chevron_right),
           ]),
         ),
-        const SectionTitle('Weekly detection trend'),
+        SectionTitle(tr('Weekly detection trend')),
         PCard(
           child: SizedBox(
             height: 150,
@@ -113,7 +114,7 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         ),
-        const SectionTitle('Risk distribution'),
+        SectionTitle(tr('Risk distribution')),
         PCard(
           child: Column(children: [
             for (final r in Risk.values.reversed) ...[
@@ -136,12 +137,12 @@ class DashboardScreen extends StatelessWidget {
             ]
           ]),
         ),
-        SectionTitle('High-risk hotspots',
+        SectionTitle(tr('High-risk hotspots'),
             trailing: TextButton(
                 onPressed: () => onGo(2),
-                child: const Text('View map', style: TextStyle(color: kPurple)))),
+                child: Text(tr('View map'), style: TextStyle(color: kPurple)))),
         if (hot.isEmpty)
-          const PCard(child: Text('No high-risk hazards 🎉')),
+          PCard(child: Text(tr('No high-risk hazards 🎉'))),
         for (final h in hot)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -157,7 +158,7 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(h.type, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(tr(h.type), style: const TextStyle(fontWeight: FontWeight.w800)),
                     Text('${h.place} • ${ago(h.time)}',
                         style: const TextStyle(color: kMuted, fontSize: 12)),
                   ]),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'dashboard.dart';
@@ -16,7 +17,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _i = 0;
-  static const _titles = ['Dashboard', 'AI Scanner', 'Hazard Map', '3D Digital Twin', 'Reports'];
+  List<String> get _titles => [tr('Dashboard'), tr('AI Scanner'), tr('Hazard Map'), tr('3D Digital Twin'), tr('Reports')];
 
   Widget _page() => switch (_i) {
         0 => DashboardScreen(onGo: (i) => setState(() => _i = i)),
@@ -29,7 +30,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: appState,
+      listenable: Listenable.merge([appState, langCtl]),
       builder: (context, _) => Scaffold(
         appBar: AppBar(
           title: Text(_titles[_i]),
@@ -43,7 +44,7 @@ class _HomeShellState extends State<HomeShell> {
                 Icon(appState.offlineMode ? Icons.cloud_off : Icons.cloud_done,
                     size: 16),
                 const SizedBox(width: 5),
-                Text(appState.offlineMode ? 'Offline' : 'Online',
+                Text(appState.offlineMode ? tr('Offline') : tr('Online'),
                     style: const TextStyle(
                         fontSize: 12, fontWeight: FontWeight.w700)),
               ]),
@@ -60,17 +61,17 @@ class _HomeShellState extends State<HomeShell> {
         ),
         body: AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
-          child: KeyedSubtree(key: ValueKey(_i), child: _page()),
+          child: KeyedSubtree(key: ValueKey('$_i${langCtl.ur}'), child: _page()),
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _i,
           onDestinationSelected: (i) => setState(() => _i = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: 'Home'),
-            NavigationDestination(icon: Icon(Icons.center_focus_strong_outlined), selectedIcon: Icon(Icons.center_focus_strong), label: 'Scan'),
-            NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
-            NavigationDestination(icon: Icon(Icons.view_in_ar_outlined), selectedIcon: Icon(Icons.view_in_ar), label: '3D Twin'),
-            NavigationDestination(icon: Icon(Icons.report_outlined), selectedIcon: Icon(Icons.report), label: 'Reports'),
+          destinations: [
+            NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: tr('Home')),
+            NavigationDestination(icon: Icon(Icons.center_focus_strong_outlined), selectedIcon: Icon(Icons.center_focus_strong), label: tr('Scan')),
+            NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: tr('Map')),
+            NavigationDestination(icon: Icon(Icons.view_in_ar_outlined), selectedIcon: Icon(Icons.view_in_ar), label: tr('3D Twin')),
+            NavigationDestination(icon: Icon(Icons.report_outlined), selectedIcon: Icon(Icons.report), label: tr('Reports')),
           ],
         ),
       ),

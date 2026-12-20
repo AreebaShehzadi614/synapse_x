@@ -10,6 +10,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'i18n.dart';
 import 'notifications.dart';
 
 enum Risk { low, medium, high }
@@ -30,15 +31,15 @@ Color riskColor(Risk r) => switch (r) {
     };
 
 String riskLabel(Risk r) => switch (r) {
-      Risk.low => 'Low',
-      Risk.medium => 'Medium',
-      Risk.high => 'High',
+      Risk.low => tr('Low'),
+      Risk.medium => tr('Medium'),
+      Risk.high => tr('High'),
     };
 
 String statusLabel(String s) => switch (s) {
-      'in_progress' => 'In progress',
-      'fixed' => 'Fixed',
-      _ => 'Open',
+      'in_progress' => tr('In progress'),
+      'fixed' => tr('Fixed'),
+      _ => tr('Open'),
     };
 
 Color statusColor(String s) => switch (s) {
@@ -120,10 +121,10 @@ class Hazard {
 
 String ago(DateTime t) {
   final d = DateTime.now().difference(t);
-  if (d.inMinutes < 1) return 'just now';
-  if (d.inMinutes < 60) return '${d.inMinutes}m ago';
-  if (d.inHours < 24) return '${d.inHours}h ago';
-  return '${d.inDays}d ago';
+  if (d.inMinutes < 1) return tr('just now');
+  if (d.inMinutes < 60) return tr('{n}m ago', {'n': d.inMinutes});
+  if (d.inHours < 24) return tr('{n}h ago', {'n': d.inHours});
+  return tr('{n}d ago', {'n': d.inDays});
 }
 
 const _baseLat = 33.6844, _baseLng = 73.0479; // Islamabad fallback
