@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' as ll;
 import '../i18n.dart';
 import '../photo.dart';
+import '../share.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -214,6 +215,12 @@ class _MapScreenState extends State<MapScreen> {
             if (h.note.isNotEmpty) ...[const SizedBox(height: 8), Text(h.note)],
             if (h.hasPhoto || h.photoPath.isNotEmpty) ...[const SizedBox(height: 12), HazardPhoto(h)],
             const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => shareHazard(context, h),
+              icon: const Icon(Icons.share_outlined),
+              label: Text(tr('Copy location link')),
+            ),
+            const SizedBox(height: 8),
           ]),
         ),
       );

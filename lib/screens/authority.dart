@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../i18n.dart';
 import '../photo.dart';
+import '../share.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -190,6 +191,11 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
                           ]),
                         ),
                         RiskChip(h.risk),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.share_outlined, size: 20),
+                          onPressed: () => shareHazard(context, h),
+                        ),
                       ]),
                       if (h.note.isNotEmpty) ...[
                         const SizedBox(height: 6),
@@ -220,7 +226,7 @@ class _AuthorityScreenState extends State<AuthorityScreen> {
                   ),
                 ),
               const SizedBox(height: 6),
-              Text(tr('Priority = risk level x 10 + days open (max 30). Demo access code is stored in the app; a real deployment would use Firebase roles.'),
+              Text(tr('Priority = risk level x 10 + days open (max 30). Access is granted per account by the administrator in Firebase.'),
                 style: TextStyle(color: kMuted, fontSize: 12),
               ),
             ],

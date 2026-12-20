@@ -1,4 +1,6 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -103,6 +105,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
     Risk risk = hazardTypes[type]!;
     final note = TextEditingController();
     bool busy = false;
+    Uint8List? photo;
+    final picker = ImagePicker();
+    Future<void> pick(ImageSource src, void Function(void Function()) set, BuildContext ctx) async {
+      try {
+        final x = await picker.pickImage(
+            source: src, maxWidth: 480, maxHeight: 480, imageQuality: 70);
+        if (x == null) return;
+        final bytes = await x.readAsBytes();
+        set(() => photo = bytes);
+      } catch (_) {
+        if (ctx.mounted) {
+          ScaffoldMessenger.of(ctx).showSnackBar(
+              SnackBar(content: Text(tr('Could not open the camera or gallery'))));
+        }
+      }
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -138,6 +157,47 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             const SizedBox(height: 14),
             TextField(controller: note, maxLines: 2, decoration: InputDecoration(labelText: tr('Note (optional)'))),
+            const SizedBox(height: 12),
+            Text(tr('Photo (optional)'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            if (photo != null)
+              Stack(children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.memory(photo!, height: 140, width: double.infinity, fit: BoxFit.cover),
+                ),
+                PositionedDirectional(
+                  top: 6,
+                  end: 6,
+                  child: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: Colors.white,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () => set(() => photo = null),
+                    ),
+                  ),
+                ),
+              ])
+            else
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => pick(ImageSource.camera, set, ctx),
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: Text(tr('Take photo')),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => pick(ImageSource.gallery, set, ctx),
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(tr('Gallery')),
+                  ),
+                ),
+              ]),
             const SizedBox(height: 10),
             Row(children: [
               const Icon(Icons.my_location, size: 16),
@@ -151,7 +211,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   : () async {
                       set(() => busy = true);
                       final loc = await currentLocation();
-                      await appState.addHazard(type, loc: loc, note: note.text.trim(), risk: risk);
+                      await appState.addHazard(type, loc: loc, note: note.text.trim(), risk: risk, photo: photo);
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(

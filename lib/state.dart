@@ -194,8 +194,20 @@ class AppState extends ChangeNotifier {
       hazards = (jsonDecode(raw) as List)
           .map((e) => Hazard.fromJson(e as Map<String, dynamic>))
           .toList();
+      // one-time clean up: remove the old built-in sample hazards
+      if (!(_p.getBool('seedRemoved') ?? false)) {
+        const demoPlaces = {
+          'Faizabad Interchange', 'Blue Area, Jinnah Ave', 'Kashmir Highway',
+          'Constitution Ave', 'Murree Road', 'IJP Road', 'Srinagar Highway',
+          'G-9 Markaz', 'Zero Point',
+        };
+        hazards.removeWhere((h) => h.uid.isEmpty && h.synced && demoPlaces.contains(h.place));
+        await _p.setBool('seedRemoved', true);
+        await _save();
+      }
     } else {
-      hazards = _seed();
+      hazards = []; // start empty: only real reports and detections
+      await _p.setBool('seedRemoved', true);
       await _save();
     }
     loaded = true;
@@ -203,6 +215,10 @@ class AppState extends ChangeNotifier {
     if (loggedIn && cloudUser) {
       syncNow();
       startWatch();
+      checkAuthority();
+    } else if (authority) {
+      authority = false;
+      await _save();
     }
   }
 
@@ -285,6 +301,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     syncNow();
     startWatch();
+    checkAuthority();
   }
 
   /// Returns an error message, or null on success.
@@ -446,6 +463,7 @@ class AppState extends ChangeNotifier {
     }
     loggedIn = false;
     offlineMode = false;
+    authority = false;
     uid = '';
     await _save();
     notifyListeners();
@@ -521,23 +539,31 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  static const authorityCode = 'SYNAPSE-AUTH'; // demo only
-
-  Future<bool> unlockAuthority(String code) async {
-    if (code.trim() != authorityCode) return false;
-    authority = true;
-    await _save();
-    notifyListeners();
-    return true;
-  }
-
-  Future<void> lockAuthority() async {
-    authority = false;
-    await _save();
-    notifyListeners();
+  /// Authority access is real: it exists only if the administrator created
+  /// a document authorities/<uid> in Firestore for this account.
+  Future<void> checkAuthority() async {
+    var ok = false;
+    if (cloudUser) {
+      try {
+        final d = await FirebaseFirestore.instance
+            .collection('authorities')
+            .doc(uid)
+            .get()
+            .timeout(const Duration(seconds: 8));
+        ok = d.exists;
+      } catch (_) {
+        ok = authority; // no internet: keep the last known answer
+      }
+    }
+    if (ok != authority) {
+      authority = ok;
+      await _save();
+      notifyListeners();
+    }
   }
 
   Future<void> setStatus(String id, String status) async {
+    if (!authority) return;
     final i = hazards.indexWhere((h) => h.id == id);
     if (i < 0) return;
     hazards[i].status = status;

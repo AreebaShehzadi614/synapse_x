@@ -191,7 +191,7 @@ const Map<String, String> _ur = {
   'Hazard queue (highest priority first)': 'خطرات کی قطار (زیادہ ترجیح پہلے)',
   'Any risk': 'کوئی بھی خطرہ',
   'No hazards match this filter.': 'اس فلٹر سے کوئی خطرہ نہیں ملا۔',
-  'Priority = risk level x 10 + days open (max 30). Demo access code is stored in the app; a real deployment would use Firebase roles.': 'ترجیح = خطرے کا درجہ × 10 + کھلے دن (زیادہ سے زیادہ 30)۔ ڈیمو رسائی کوڈ ایپ میں محفوظ ہے؛ اصل نظام میں Firebase رولز استعمال ہوں گے۔',
+  'Priority = risk level x 10 + days open (max 30). Access is granted per account by the administrator in Firebase.': 'ترجیح = خطرے کا درجہ × 10 + کھلے دن (زیادہ سے زیادہ 30)۔ رسائی ایڈمنسٹریٹر Firebase میں ہر اکاؤنٹ کے لیے دیتا ہے۔',
   // ---- safe route ----
   'Hotspots': 'ہاٹ سپاٹس',
   'Route check': 'راستے کی جانچ',
@@ -240,4 +240,18 @@ const Map<String, String> _ur = {
   '{dist} from you. Drive carefully.': 'آپ سے {dist} دور۔ احتیاط سے چلائیں۔',
   'Your report was updated': 'آپ کی رپورٹ اپڈیٹ ہو گئی',
   '{type} is now: {status}': '{type} اب: {status}',
+  // ---- authority role, photo, share ----
+  'Authority access is given by the administrator': 'اتھارٹی رسائی ایڈمنسٹریٹر دیتا ہے',
+  'Send your user ID to the administrator to get access.': 'رسائی کے لیے اپنی یوزر آئی ڈی ایڈمنسٹریٹر کو بھیجیں۔',
+  'Copy my user ID': 'میری یوزر آئی ڈی کاپی کریں',
+  'User ID copied': 'یوزر آئی ڈی کاپی ہو گئی',
+  'Check access again': 'رسائی دوبارہ چیک کریں',
+  'No authority access yet': 'ابھی اتھارٹی رسائی نہیں ملی',
+  'Login with an online account to use authority access.': 'اتھارٹی رسائی کے لیے آن لائن اکاؤنٹ سے لاگ اِن کریں۔',
+  'Photo (optional)': 'تصویر (اختیاری)',
+  'Take photo': 'تصویر کھینچیں',
+  'Gallery': 'گیلری',
+  'Could not open the camera or gallery': 'کیمرہ یا گیلری نہیں کھل سکی',
+  'Copy location link': 'لوکیشن کا لنک کاپی کریں',
+  'Location link copied. Paste it in WhatsApp or SMS.': 'لوکیشن کا لنک کاپی ہو گیا۔ اسے واٹس ایپ یا ایس ایم ایس میں پیسٹ کریں۔',
 };

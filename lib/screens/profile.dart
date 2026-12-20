@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -8,38 +9,6 @@ import 'login.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
-
-  Future<void> _askCode(BuildContext context) async {
-    final c = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: Text(tr('Authority access')),
-        content: TextField(
-            controller: c,
-            decoration: InputDecoration(
-                          labelText: tr('Access code'))),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('Cancel'))),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(90, 44)),
-            onPressed: () async {
-              final r = await appState.unlockAuthority(c.text);
-              if (ctx.mounted) Navigator.pop(ctx, r);
-            },
-            child: Text(tr('Unlock')),
-          ),
-        ],
-      ),
-    );
-    if (ok == false && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr('Wrong access code'))));
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,28 +109,50 @@ class ProfileScreen extends StatelessWidget {
                     child: Text(
                         appState.authority
                             ? tr('Authority access enabled')
-                            : tr('For municipal / road department staff'),
+                            : tr('Authority access is given by the administrator'),
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ]),
                 const SizedBox(height: 14),
-                if (appState.authority) ...[
+                if (appState.authority)
                   FilledButton.icon(
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const AuthorityScreen())),
                     icon: const Icon(Icons.dashboard_customize_outlined),
                     label: Text(tr('Open authority dashboard')),
+                  )
+                else if (appState.cloudUser) ...[
+                  Text(tr('Send your user ID to the administrator to get access.'),
+                      style: const TextStyle(color: kMuted, fontSize: 12)),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: appState.uid));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(tr('User ID copied'))));
+                      }
+                    },
+                    icon: const Icon(Icons.copy_rounded),
+                    label: Text(tr('Copy my user ID')),
                   ),
                   const SizedBox(height: 8),
-                  OutlinedButton(
-                      onPressed: appState.lockAuthority,
-                      child: Text(tr('Disable authority access'))),
-                ] else
                   OutlinedButton.icon(
-                    onPressed: () => _askCode(context),
-                    icon: const Icon(Icons.key_rounded),
-                    label: Text(tr('Enter access code')),
+                    onPressed: () async {
+                      await appState.checkAuthority();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(appState.authority
+                                ? tr('Authority access enabled')
+                                : tr('No authority access yet'))));
+                      }
+                    },
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(tr('Check access again')),
                   ),
+                ] else
+                  Text(tr('Login with an online account to use authority access.'),
+                      style: const TextStyle(color: kMuted, fontSize: 12)),
               ]),
             ),
             SectionTitle(tr('About')),
