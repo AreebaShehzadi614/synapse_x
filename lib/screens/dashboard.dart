@@ -3,6 +3,7 @@ import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'chat.dart';
 import 'nearby_alerts.dart';
 import 'safe_route.dart';
 
@@ -77,6 +78,23 @@ class DashboardScreen extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.w800)),
                 Text(tr('Ranked danger zones and route risk check'),
                     style: TextStyle(color: kMuted, fontSize: 12)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        PCard(
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const ChatScreen())),
+          child: Row(children: [
+            const Icon(Icons.smart_toy_outlined, size: 28),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('Ask SYNAPSE'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(tr('AI assistant for road safety and this app'),
+                    style: const TextStyle(color: kMuted, fontSize: 12)),
               ]),
             ),
             const Icon(Icons.chevron_right),
