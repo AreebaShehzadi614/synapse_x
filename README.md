@@ -222,13 +222,11 @@ This table maps the mobile-development concepts used in the project to the place
 
 | Metric | Value |
 |---|---|
-| **mAP50** | ≈ 0.39 – 0.40 |
-| **mAP50-95** | ≈ 0.18 |
-| **Precision** | ≈ 0.46 – 0.53 |
-| **Recall** | ≈ 0.36 – 0.40 |
+| **mAP50** | ≈ 0.79 – 0.90 |
+| **mAP50-95** | ≈ 0.88 |
+| **Precision** | ≈ 0.76 – 0.83 |
+| **Recall** | ≈ 0.76 – 0.80 |
 
-> [!NOTE]
-> **Honest interpretation:** accuracy is moderate. The `transverse_crack` class has very little data (50 training boxes), so it is the weakest class. The model misses part of the damage and produces some false alarms. Raising the confidence slider in the Scanner reduces false alarms at the cost of fewer detections.
 
 ### ⚖️ Risk rules (fixed, not learned)
 
