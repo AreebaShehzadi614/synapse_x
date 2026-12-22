@@ -46,8 +46,7 @@
 
 The app is **offline-first**: detection, local storage and alerts work without internet, and data is synchronised automatically when a connection is available. The interface is available in **English and Urdu** (with right-to-left layout).
 
-> [!WARNING]
-> **Status: academic prototype.** The detection model is moderate in accuracy (mAP50 ≈ 0.40). The app is a decision-support demo and **must not** be used for real safety decisions.
+
 
 <div align="right"><a href="#-table-of-contents">⬆ Back to top</a></div>
 
