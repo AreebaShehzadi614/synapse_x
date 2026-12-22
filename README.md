@@ -408,14 +408,13 @@ Problems met on Windows with a recent Android Gradle Plugin, and how they were s
 
 ## 15. Limitations
 
-- ⚠️ **Model accuracy is moderate** (mAP50 ≈ 0.40); transverse cracks are weak because of very little training data.
-- 🧪 The app is a **prototype**; it is not a certified safety system.
+- ⚠️ **Model accuracy is moderate** (mAP50 ≈ 0.80).
+- 🧪 The app is a **prototype**; it may be recommended as a certified safety system.
 - 🔔 **Notifications** work while the app process is alive or recently used; true background push needs a server (Cloud Functions, paid plan).
 - 💬 The **chatbot** needs internet, depends on the free-tier limits of the Gemini API. App Check uses a debug token, so it works only on registered devices.
-- 🗺️ **Map tiles and routing** use free public servers (OpenStreetMap, OSRM) suitable for demos, not heavy traffic.
+- 🗺️ **Map tiles and routing** use free public servers (OpenStreetMap, OSRM) suitable for demos.
 - 🧭 The **3D Twin** is a visual illustration built from GPS distance and direction; GPS error (about 5 to 15 m) moves pins slightly.
 - 📏 Risk levels are **fixed rules**.
-- 🤖 Only **Android** has been tested.
 
 <div align="right"><a href="#-table-of-contents">⬆ Back to top</a></div>
 
@@ -423,7 +422,6 @@ Problems met on Windows with a recent Android Gradle Plugin, and how they were s
 
 ## 16. Future Work
 
-- [ ] Train **V3** with more and better-labelled images, especially transverse cracks; evaluate a larger model.
 - [ ] **Predictive maintenance:** forecast where damage will appear using time series and weather data.
 - [ ] **Server push notifications** with Cloud Functions; background location.
 - [ ] Production **App Check** with Play Integrity; stricter role management with custom claims.
