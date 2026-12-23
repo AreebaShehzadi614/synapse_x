@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/material.dart';
 import '../i18n.dart';
+import '../offline_bot.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -96,13 +97,19 @@ class _ChatScreenState extends State<ChatScreen> {
     return s.trim();
   }
 
+  bool _noNet(Object? e) {
+    final s = (e ?? '').toString().toLowerCase();
+    return s.contains('socket') || s.contains('network') || s.contains('host') ||
+        s.contains('timeout');
+  }
+
+  String _offlineTag() =>
+      langCtl.ur ? '(آف لائن جواب)' : '(Offline answer)';
+
   String _errText(Object? e) {
     final s = (e ?? '').toString().toLowerCase();
-    if (s.contains('quota') || s.contains('429') || s.contains('rate')) {
+    if (s.contains('quota') || s.contains('429') || s.contains('rate limit')) {
       return tr('The free limit was reached. Please try again in a minute.');
-    }
-    if (s.contains('socket') || s.contains('network') || s.contains('host') || s.contains('timeout')) {
-      return tr('No internet connection.');
     }
     if (s.contains('permission') || s.contains('403') || s.contains('not been used') || s.contains('not enabled')) {
       return tr('AI Logic is not enabled for this project. Enable it in the Firebase console (AI Services, AI Logic).');
@@ -127,6 +134,16 @@ class _ChatScreenState extends State<ChatScreen> {
       _input.clear();
     });
     _toEnd();
+
+    // no cloud: answer from the built-in rules
+    if (!appState.cloudReady || appState.offlineMode) {
+      setState(() {
+        _busy = false;
+        _msgs.add(_Msg(false, offlineReply(text)));
+      });
+      _toEnd();
+      return;
+    }
 
     String? reply;
     Object? err;
@@ -163,6 +180,8 @@ class _ChatScreenState extends State<ChatScreen> {
         while (_hist.length > 12) {
           _hist.removeAt(0);
         }
+      } else if (_noNet(err)) {
+        _msgs.add(_Msg(false, '${_offlineTag()}\n${offlineReply(text)}'));
       } else {
         _msgs.add(_Msg(false, _errText(err), error: true));
       }
@@ -231,7 +250,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                         child: Text(
-                            tr('The chatbot needs internet. Turn off Offline mode and log in with an online account.'),
+                            langCtl.ur
+                                ? 'آف لائن اسسٹنٹ: تیار شدہ جوابات، اے آئی نہیں۔'
+                                : 'Offline assistant: ready-made answers, not AI.',
                             style: const TextStyle(fontWeight: FontWeight.w600))),
                   ]),
                 ),
@@ -252,7 +273,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           backgroundColor: Colors.white,
                           side: const BorderSide(color: kBorder),
                           labelStyle: const TextStyle(color: kPurple, fontWeight: FontWeight.w600),
-                          onPressed: online ? () => _send(tr(q)) : null,
+                          onPressed: () => _send(tr(q)),
                         ),
                     ]),
                   for (final m in _msgs) _bubble(m.text, user: m.user, error: m.error),
@@ -273,7 +294,11 @@ class _ChatScreenState extends State<ChatScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Text(
-                tr('AI answers can be wrong. Do not use them for real safety decisions.'),
+                online
+                    ? tr('AI answers can be wrong. Do not use them for real safety decisions.')
+                    : (langCtl.ur
+                        ? 'حقیقی حفاظتی فیصلوں کے لیے ان جوابات پر انحصار نہ کریں۔'
+                        : 'Do not rely on these answers for real safety decisions.'),
                 style: const TextStyle(color: kMuted, fontSize: 11),
                 textAlign: TextAlign.center,
               ),
@@ -286,7 +311,6 @@ class _ChatScreenState extends State<ChatScreen> {
                   Expanded(
                     child: TextField(
                       controller: _input,
-                      enabled: online,
                       minLines: 1,
                       maxLines: 3,
                       textInputAction: TextInputAction.send,
@@ -298,7 +322,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     style: IconButton.styleFrom(backgroundColor: kPurple),
-                    onPressed: (online && !_busy) ? () => _send(_input.text) : null,
+                    onPressed: _busy ? null : () => _send(_input.text),
                     icon: const Icon(Icons.send_rounded, color: Colors.white),
                   ),
                 ]),
