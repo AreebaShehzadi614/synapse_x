@@ -175,6 +175,50 @@ class AppState extends ChangeNotifier {
   int get highCount => hazards.where((h) => h.risk == Risk.high).length;
   bool get cloudUser => cloudReady && uid.isNotEmpty && !offlineMode;
 
+  // ---------------- profile name + photo ----------------
+
+  String get _who => uid.isEmpty ? 'local' : uid;
+
+  /// Profile photo of the current account (stays on this phone only).
+  String get avatarPath => _p.getString('avatar_$_who') ?? '';
+
+  Future<void> setName(String v) async {
+    final n = v.trim();
+    if (n.isEmpty) return;
+    name = n;
+    await _p.setString('name_$_who', n);
+    await _save();
+    notifyListeners();
+    if (cloudUser) {
+      try {
+        await FirebaseAuth.instance.currentUser
+            ?.updateDisplayName(n)
+            .timeout(const Duration(seconds: 8));
+      } catch (_) {}
+    }
+  }
+
+  /// Pass null to remove the photo.
+  Future<void> setAvatar(Uint8List? bytes) async {
+    final old = avatarPath;
+    if (bytes == null) {
+      await _p.remove('avatar_$_who');
+    } else {
+      final dir = await getApplicationDocumentsDirectory();
+      // a new file name each time, so the old picture is not shown from cache
+      final f = File(
+          '${dir.path}/avatar_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await f.writeAsBytes(bytes);
+      await _p.setString('avatar_$_who', f.path);
+    }
+    if (old.isNotEmpty) {
+      try {
+        await File(old).delete();
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
     loggedIn = _p.getBool('loggedIn') ?? false;
@@ -294,9 +338,12 @@ class AppState extends ChangeNotifier {
     offlineMode = false;
     uid = u.uid;
     email = u.email ?? '';
-    name = (displayName != null && displayName.isNotEmpty)
-        ? displayName
-        : ((u.displayName ?? '').isNotEmpty ? u.displayName! : email.split('@').first);
+    name = _p.getString('name_$uid') ??
+        ((displayName != null && displayName.isNotEmpty)
+            ? displayName
+            : ((u.displayName ?? '').isNotEmpty
+                ? u.displayName!
+                : email.split('@').first));
     await _save();
     notifyListeners();
     syncNow();
@@ -442,7 +489,7 @@ class AppState extends ChangeNotifier {
   Future<void> continueOffline() async {
     loggedIn = true;
     offlineMode = true;
-    name = 'Offline User';
+    name = _p.getString('name_local') ?? 'Offline User';
     email = '';
     uid = '';
     await _save();

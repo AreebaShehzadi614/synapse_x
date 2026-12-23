@@ -281,4 +281,8 @@ const Map<String, String> _ur = {
   'No internet connection.': 'انٹرنیٹ کنکشن نہیں ہے۔',
   'AI Logic is not enabled for this project. Enable it in the Firebase console (AI Services, AI Logic).': 'اس پروجیکٹ میں AI Logic فعال نہیں ہے۔ اسے Firebase کنسول (AI Services، AI Logic) میں فعال کریں۔',
   'The assistant could not answer. Please try again.': 'اسسٹنٹ جواب نہیں دے سکا۔ دوبارہ کوشش کریں۔',
+  // ---- profile ----
+  'Edit name': 'نام تبدیل کریں',
+  'Save': 'محفوظ کریں',
+  'Remove photo': 'تصویر ہٹائیں',
 };

@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import '../i18n.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -9,6 +11,78 @@ import 'login.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _editName(BuildContext context) async {
+    var text = appState.name;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Edit name')),
+        content: TextFormField(
+          initialValue: text,
+          autofocus: true,
+          maxLength: 30,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(labelText: tr('Full name')),
+          onChanged: (v) => text = v,
+          onFieldSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, text),
+              child: Text(tr('Save'))),
+        ],
+      ),
+    );
+    if (result != null) await appState.setName(result);
+  }
+
+  Future<void> _changePhoto(BuildContext context) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(tr('Take photo')),
+            onTap: () => Navigator.pop(ctx, 'camera'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(tr('Gallery')),
+            onTap: () => Navigator.pop(ctx, 'gallery'),
+          ),
+          if (appState.avatarPath.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: Text(tr('Remove photo')),
+              onTap: () => Navigator.pop(ctx, 'remove'),
+            ),
+        ]),
+      ),
+    );
+    if (choice == null) return;
+    try {
+      if (choice == 'remove') {
+        await appState.setAvatar(null);
+        return;
+      }
+      final x = await ImagePicker().pickImage(
+        source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 80,
+      );
+      if (x != null) await appState.setAvatar(await x.readAsBytes());
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Could not open the camera or gallery'))));
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,9 +95,39 @@ class ProfileScreen extends StatelessWidget {
           children: [
             Center(
               child: Column(children: [
-                const Logo(size: 84),
+                GestureDetector(
+                  onTap: () => _changePhoto(context),
+                  child: Stack(alignment: AlignmentDirectional.bottomEnd, children: [
+                    if (appState.avatarPath.isEmpty)
+                      const Logo(size: 96)
+                    else
+                      ClipOval(
+                        child: Image.file(
+                          File(appState.avatarPath),
+                          width: 96,
+                          height: 96,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Logo(size: 96),
+                        ),
+                      ),
+                    const CircleAvatar(
+                        radius: 15, child: Icon(Icons.photo_camera, size: 16)),
+                  ]),
+                ),
                 const SizedBox(height: 12),
-                Text(appState.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const SizedBox(width: 48), // balances the pencil button
+                  Flexible(
+                    child: Text(appState.name,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  ),
+                  IconButton(
+                    tooltip: tr('Edit name'),
+                    onPressed: () => _editName(context),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                  ),
+                ]),
                 Text(appState.email.isEmpty ? tr('Local profile (no account)') : appState.email,
                     style: const TextStyle(color: kMuted)),
               ]),
