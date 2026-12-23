@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../i18n.dart';
 import '../offline_bot.dart';
 import '../state.dart';
@@ -9,7 +11,6 @@ import '../widgets.dart';
 import 'safe_route.dart';
 
 /// Models are tried in this order. If Google renames or retires one, the next is used.
-/// To change them later, see the "available model names" list in the Firebase AI Logic docs.
 const _models = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
 
 class _Msg {
@@ -30,12 +31,20 @@ class _ChatScreenState extends State<ChatScreen> {
   final _hist = <Content>[];
   final _input = TextEditingController();
   final _scroll = ScrollController();
+
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  final FlutterTts _tts = FlutterTts();
+
   bool _busy = false;
+  bool _listening = false;
+  bool _speaking = false;
 
   @override
   void dispose() {
     _input.dispose();
     _scroll.dispose();
+    unawaited(_speech.stop());
+    unawaited(_tts.stop());
     super.dispose();
   }
 
@@ -125,9 +134,165 @@ class _ChatScreenState extends State<ChatScreen> {
         }
       });
 
+  void _showVoiceMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
+    );
+  }
+
+  Future<void> _toggleListening() async {
+    if (_busy) return;
+
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+
+    await _tts.stop();
+    if (mounted) setState(() => _speaking = false);
+
+    try {
+      final available = await _speech.initialize(
+        onStatus: (status) {
+          if (!mounted) return;
+          if (status == 'done' || status == 'notListening') {
+            setState(() => _listening = false);
+          }
+        },
+        onError: (error) {
+          if (!mounted) return;
+          setState(() => _listening = false);
+          _showVoiceMessage(
+            langCtl.ur
+                ? 'آواز شناخت نہیں ہو سکی۔ مائیک کی اجازت اور زبان کی سیٹنگ چیک کریں۔'
+                : 'Speech recognition failed. Check microphone permission and language settings.',
+          );
+        },
+      );
+
+      if (!available) {
+        _showVoiceMessage(
+          langCtl.ur
+              ? 'اس فون پر speech recognition دستیاب نہیں۔'
+              : 'Speech recognition is not available on this phone.',
+        );
+        return;
+      }
+
+      // Use the language selected in the app, if that language is installed on the phone.
+      final wantedPrefix = langCtl.ur ? 'ur' : 'en';
+      final locales = await _speech.locales();
+      String? localeId;
+      for (final locale in locales) {
+        if (locale.localeId.toLowerCase() == (langCtl.ur ? 'ur-pk' : 'en-us')) {
+          localeId = locale.localeId;
+          break;
+        }
+      }
+      if (localeId == null) {
+        for (final locale in locales) {
+          if (locale.localeId.toLowerCase().startsWith(wantedPrefix)) {
+            localeId = locale.localeId;
+            break;
+          }
+        }
+      }
+
+      if (localeId == null) {
+        _showVoiceMessage(
+          langCtl.ur
+              ? 'Urdu speech language is not installed on this phone. Add an Urdu language pack in phone settings.'
+              : 'English speech language is not installed on this phone. Add an English language pack in phone settings.',
+        );
+        return;
+      }
+
+      if (mounted) setState(() => _listening = true);
+      await _speech.listen(
+        onResult: (result) {
+          if (!mounted) return;
+          setState(() {
+            _input.text = result.recognizedWords;
+            _input.selection = TextSelection.fromPosition(
+              TextPosition(offset: _input.text.length),
+            );
+          });
+        },
+        localeId: localeId,
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 3),
+        partialResults: true,
+      );
+    } catch (_) {
+      if (mounted) setState(() => _listening = false);
+      _showVoiceMessage(
+        langCtl.ur
+            ? 'مائیک شروع نہیں ہو سکا۔ اجازت چیک کریں۔'
+            : 'Could not start the microphone. Please check permission.',
+      );
+    }
+  }
+
+  Future<void> _speak(String text) async {
+    if (_speaking) {
+      await _tts.stop();
+      if (mounted) setState(() => _speaking = false);
+      return;
+    }
+
+    await _speech.stop();
+    if (mounted) setState(() => _listening = false);
+
+    try {
+      await _tts.stop();
+      final hasUrduScript = RegExp(r'[\u0600-\u06FF]').hasMatch(text);
+      final useUrdu = hasUrduScript || langCtl.ur;
+      var voiceLocale = useUrdu ? 'ur-PK' : 'en-US';
+
+      // Prefer the requested locale, then try a common regional alternative.
+      var supported = await _tts.isLanguageAvailable(voiceLocale);
+      if (supported != true && useUrdu) {
+        voiceLocale = 'ur-IN';
+        supported = await _tts.isLanguageAvailable(voiceLocale);
+      }
+      if (supported != true && !useUrdu) {
+        voiceLocale = 'en-GB';
+        supported = await _tts.isLanguageAvailable(voiceLocale);
+      }
+      if (supported != true) {
+        _showVoiceMessage(
+          useUrdu
+              ? 'Urdu text-to-speech voice is not installed. Install an Urdu voice in your phone text-to-speech settings.'
+              : 'English text-to-speech voice is not available on this phone.',
+        );
+        return;
+      }
+
+      await _tts.setLanguage(voiceLocale);
+      await _tts.setSpeechRate(0.48);
+      await _tts.awaitSpeakCompletion(true);
+      if (mounted) setState(() => _speaking = true);
+      await _tts.speak(text);
+      if (mounted) setState(() => _speaking = false);
+    } catch (_) {
+      if (mounted) setState(() => _speaking = false);
+      _showVoiceMessage(
+        langCtl.ur
+            ? 'آواز چل نہیں سکی۔ فون کی Text-to-Speech settings چیک کریں۔'
+            : 'Could not play the voice. Check the phone text-to-speech settings.',
+      );
+    }
+  }
+
   Future<void> _send(String raw) async {
     final text = raw.trim();
     if (text.isEmpty || _busy) return;
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+    }
     setState(() {
       _msgs.add(_Msg(true, text));
       _busy = true;
@@ -162,7 +327,6 @@ class _ChatScreenState extends State<ChatScreen> {
       } catch (e) {
         err = e;
         final s = e.toString().toLowerCase();
-        // these will fail the same way with another model, so stop trying
         if (s.contains('quota') || s.contains('429') || s.contains('socket') ||
             s.contains('network') || s.contains('host') || s.contains('timeout') ||
             s.contains('permission') || s.contains('403')) {
@@ -201,10 +365,30 @@ class _ChatScreenState extends State<ChatScreen> {
             color: user ? kPurple : (error ? const Color(0xFFFFEBEE) : kLavender),
             borderRadius: BorderRadius.circular(18),
           ),
-          child: SelectableText(
-            text,
-            style: TextStyle(
-                color: user ? Colors.white : (error ? kMuted : null), height: 1.4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SelectableText(
+                text,
+                style: TextStyle(
+                    color: user ? Colors.white : (error ? kMuted : null), height: 1.4),
+              ),
+              if (!user && !error)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: _speaking ? tr('Stop voice') : tr('Listen to answer'),
+                    onPressed: () => _speak(text),
+                    icon: Icon(
+                      _speaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+                      color: kPurple,
+                      size: 20,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -235,6 +419,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     : () => setState(() {
                           _msgs.clear();
                           _hist.clear();
+                          unawaited(_tts.stop());
+                          _speaking = false;
                         }),
               ),
             ],
@@ -319,7 +505,15 @@ class _ChatScreenState extends State<ChatScreen> {
                           hintText: tr('Ask about road safety or this app...')),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    tooltip: _listening ? tr('Stop listening') : tr('Speak question'),
+                    onPressed: _busy ? null : _toggleListening,
+                    icon: Icon(
+                      _listening ? Icons.mic_off_rounded : Icons.mic_none_rounded,
+                      color: _listening ? Colors.red : kPurple,
+                    ),
+                  ),
                   IconButton.filled(
                     style: IconButton.styleFrom(backgroundColor: kPurple),
                     onPressed: _busy ? null : () => _send(_input.text),
