@@ -335,7 +335,7 @@ synapse_x/
 ### Installation
 
 ```bash
-git clone <https://github.com/AreebaShehzadi614/synapse_x>
+git clone https://github.com/AreebaShehzadi614/synapse_x.git
 
 cd synapse_x
 
